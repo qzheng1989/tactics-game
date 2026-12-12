@@ -127,6 +127,30 @@ button { font-family: inherit; cursor: pointer; }
   #hoverPanel { width: 220px; }
 }
 @media (max-height: 640px) { .act .ad { display: none; } .act { min-height: 50px; } }
+#title .btn { display: block; margin: 8px auto; min-width: 380px; }
+#title #joinBtn { border-color: var(--sheikah); box-shadow: 0 0 18px rgba(111,227,255,.5); }
+#placeBar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 12; display: flex; gap: 14px; align-items: center; pointer-events: none; }
+#placeBar > * { pointer-events: auto; }
+#placeMsg { padding: 10px 18px; font-size: 17px; max-width: 640px; }
+#netScreen { background: rgba(8, 14, 18, .72); z-index: 60; text-align: center; padding: 0 20px; }
+#netScreen h2 { font-size: 44px; font-weight: normal; letter-spacing: 3px; margin: 0 0 8px; text-shadow: 0 2px 8px #000; }
+#netScreen p { font-size: 18px; color: var(--dim); margin: 0 0 22px; max-width: 640px; }
+#netLinkRow { display: flex; gap: 10px; margin-bottom: 22px; }
+#netLink { width: min(560px, 70vw); font-size: 15px; padding: 10px; background: #0f181c; color: var(--ink); border: 1px solid var(--edge); border-radius: 6px; font-family: monospace; user-select: all; }
+#netChip { position: fixed; top: 12px; right: 140px; z-index: 50; font-size: 13px; padding: 5px 10px; border-radius: 6px; background: rgba(18,26,30,.8); border: 1px solid var(--edge); color: #8fe07a; }
+/* Phones: the title, net and placement screens shrink to fit 360 px wide and 390 px tall; buttons stay at least 44 px high. */
+@media (max-width: 600px), (max-height: 500px) {
+  #title h1 { font-size: 40px; letter-spacing: 3px; } #title h2 { font-size: 14px; letter-spacing: 4px; margin: 4px 0 16px; }
+  #title .btn { font-size: 19px; padding: 11px 16px; min-width: min(300px, 86vw); min-height: 46px; margin: 5px auto; }
+  #title .hint { margin-top: 12px; font-size: 12px; max-width: 86vw; text-align: center; }
+  #netScreen h2 { font-size: 28px; } #netScreen p { font-size: 15px; margin-bottom: 14px; }
+  #netLinkRow { flex-direction: column; align-items: center; width: 100%; } #netLink { width: 88vw; font-size: 12px; }
+  #netScreen .btn { min-height: 46px; font-size: 17px; padding: 10px 20px; }
+  #placeBar { left: 8px; right: 8px; transform: none; bottom: 8px; gap: 8px; justify-content: center; }
+  #placeMsg { font-size: 13px; padding: 7px 10px; flex: 1 1 auto; }
+  #readyBtn { min-height: 46px; min-width: 96px; padding: 8px 14px; font-size: 18px; flex: 0 0 auto; }
+  #netChip { right: auto; left: 8px; top: auto; bottom: 64px; }
+}
 #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; z-index: 30; background: #9fd0ea; color: #fff; text-shadow: 0 2px 4px #000; }
 </style>
 </head>
@@ -141,15 +165,17 @@ button { font-family: inherit; cursor: pointer; }
 <div id="title" class="screen hidden">
   <h1>Wildlands Tactics</h1>
   <h2>A TURN-BASED BATTLE</h2>
-  <button id="playBtn" class="btn">Play</button>
+  <button id="joinBtn" class="btn hidden">Join match</button>
+  <button id="playBtn" class="btn">Play vs Computer</button>
+  <button id="hostBtn" class="btn">Host a match</button>
   <div class="hint">Pick 5 heroes. Defeat all 5 enemies. Drag to turn the camera, scroll to zoom.</div>
 </div>
 <div id="pick" class="screen hidden">
   <h2 id="draftTitle">Draft your party</h2>
   <div class="sub" id="draftSub">You and the enemy take turns. Pick 1 of 4 heroes each time. Every hero has the same total power.</div>
-  <div id="teamsRow"><div class="teamCol t0"><div class="th">Your party</div><div class="slots" id="slots0"></div></div><div class="teamCol t1"><div class="th">Enemy party</div><div class="slots" id="slots1"></div></div></div>
+  <div id="teamsRow"><div class="teamCol t0"><div class="th" id="th0">Your party</div><div class="slots" id="slots0"></div></div><div class="teamCol t1"><div class="th" id="th1">Enemy party</div><div class="slots" id="slots1"></div></div></div>
   <div id="cards"></div>
-  <div id="pickBar"><span id="pickCount">Pick 1 of 10</span><button id="startBattleBtn" class="btn" disabled>Start Battle</button></div>
+  <div id="pickBar"><span id="pickCount">Pick 1 of 10</span></div>
 </div>
 <div id="hud" class="hidden">
   <div id="log" class="panel"></div>
@@ -161,6 +187,14 @@ button { font-family: inherit; cursor: pointer; }
   <div id="actions" class="panel"></div>
   <div id="cam" class="panel"><button id="camL" title="Turn left (Q)">&#8634;</button><button id="camR" title="Turn right (E)">&#8635;</button><button id="camIn" title="Zoom in">+</button><button id="camOut" title="Zoom out">&minus;</button></div>
 </div>
+<div id="placeBar" class="hidden"><div id="placeMsg" class="panel"></div><button id="readyBtn" class="btn">Ready</button></div>
+<div id="netScreen" class="screen hidden">
+  <h2 id="netTitle"></h2>
+  <p id="netText"></p>
+  <div id="netLinkRow" class="hidden"><input id="netLink" readonly aria-label="Join link"><button id="copyBtn" class="btn">Copy</button></div>
+  <button id="netBackBtn" class="btn hidden">Back to the title</button>
+</div>
+<div id="netChip" class="hidden">&#9679; Connected</div>
 <div id="end" class="screen hidden">
   <h1 id="endTitle">Victory</h1>
   <p id="endText"></p>
@@ -327,6 +361,28 @@ const SPAWN_PREF = [
   [[3, 11], [5, 11], [7, 11], [4, 10], [6, 10]],
   [[8, 0], [6, 0], [4, 0], [7, 1], [5, 1]]
 ];
+/* Each side's start box: the 2 rows at its own edge, 6 tiles wide, centred. */
+const BOX_X0 = 3, BOX_W = 6;
+const inStartBox = (team, x, y) => x >= BOX_X0 && x < BOX_X0 + BOX_W && (team === 0 ? y >= N - 2 : y <= 1);
+/* Box tiles a unit may start on: not blocked and reachable (jump 1) from the first default spot. */
+function startBox(M, team) {
+  const seen = walkBfs(M, M.spawns[0][0][0], M.spawns[0][0][1], 1), out = [];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (inStartBox(team, x, y) && !M.block[key(x, y)] && seen[key(x, y)]) out.push([x, y]);
+  return out;
+}
+/* Before the first action, a side moves its units (in team order) to distinct tiles of its start box. */
+function placeTeam(S, team, spots) {
+  const mine = S.units.filter(u => u.team === team);
+  if (S.log.length || !S.turn || S.turn.moved || S.turn.acted || !Array.isArray(spots) || spots.length !== mine.length) return false;
+  const box = new Set(startBox(S.map, team).map(([x, y]) => key(x, y))), used = new Set();
+  for (const p of spots) {
+    if (!Array.isArray(p) || p.length !== 2 || !Number.isInteger(p[0]) || !Number.isInteger(p[1]) || !inB(p[0], p[1])) return false;
+    const k = key(p[0], p[1]); if (!box.has(k) || used.has(k)) return false; used.add(k);
+  }
+  mine.forEach((u, i) => { u.x = spots[i][0]; u.y = spots[i][1]; });
+  const a = activeUnit(S); S.turn.sx = a.x; S.turn.sy = a.y;
+  return true;
+}
 function walkBfs(M, sx, sy, jump) {
   const seen = new Uint8Array(N * N); const q = [key(sx, sy)]; seen[q[0]] = 1;
   while (q.length) {
@@ -380,7 +436,7 @@ function tryMap(r, gentle) {
         let bestD = 1e9;
         for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
           const k = key(x, y); if (M.block[k] || taken.has(k)) continue;
-          if (team === 0 ? y < 9 : y > 2) continue;
+          if (!inStartBox(team, x, y)) continue;
           const d = man(x, y, px, py); if (d < bestD) { bestD = d; found = [x, y]; }
         }
       }
@@ -844,7 +900,7 @@ function scenario(spec) {
 
 global.TacticsLogic = { N, key, inB, man, mulberry32, shuffle, POWER, powerOf, CLASSES, CLASS_LIST, skillsOf, skillById, canAfford, genRoster, genMap, createBattle,
   activeUnit, turnOrder, endTurn, reachable, pathTo, targetTiles, outcomes, calcDamage, moveUnit, undoMove, canUndoMove, applyAction, legalActions, executePlan, decide, decideSmart, decideRandom,
-  occGrid, playMatch, scenario, newGameData, checkResult, newDraft, draftTake, aiDraftChoice, makeChar };
+  occGrid, playMatch, scenario, newGameData, checkResult, newDraft, draftTake, aiDraftChoice, makeChar, inStartBox, startBox, placeTeam };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script id="audio">
@@ -1011,6 +1067,7 @@ const Sound = (() => {
 window.Sound = Sound;
 </script>
 <script type="module">
+const BUILD_ID = "d0897fd87562";
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -1025,7 +1082,8 @@ const Sound = window.Sound;
 const N = TL.N, key = TL.key;
 const params = new URLSearchParams(location.search);
 const SPEED = Math.max(0.25, Math.min(8, parseFloat(params.get('speed')) || 1));
-const PLAYER = 0;
+/* The local team: 0 against the computer and for the host of a net match, 1 for the guest. */
+let PLAYER = 0;
 /* ?autoplay=1 lets the AI play both sides (a demo, also used by the sound test). */
 const AUTOPLAY = params.get('autoplay') === '1';
 const STEP = 0.45;
@@ -1804,7 +1862,10 @@ function slowMo(sec, scale) { if (FXMODE !== 'full') return; slowUntil = perform
 function disposeTree(o) { o.traverse(c => { if (c.geometry && !c.userData.keepGeo) c.geometry.dispose(); if (c.material && c.material !== outlineMat) (Array.isArray(c.material) ? c.material : [c.material]).forEach(m => { if (!m.userData || !m.userData.shared) m.dispose(); }); }); }
 const flashLight = new THREE.PointLight('#ffb060', 0, 14, 1.6); scene.add(flashLight);
 function lightFlash(p, color, power) { if (FXMODE === 'off') return; flashLight.position.copy(p).add(new THREE.Vector3(0, 1.2, 0)); flashLight.color.set(color); flashLight.intensity = power; }
-function tween(sec, fn) { return new Promise(res => tweens.push({ t: 0, dur: Math.max(0.001, sec / SPEED), fn, res })); }
+/* A hidden tab gets no animation frames, so in a net match its animations end at once and the friend's moves keep applying. */
+let instantFx = false;
+function tween(sec, fn) { if (instantFx) { fn(1); return Promise.resolve(); } return new Promise(res => tweens.push({ t: 0, dur: Math.max(0.001, sec / SPEED), fn, res })); }
+function finishTweens() { for (const tw of tweens.splice(0)) { tw.fn(1); tw.res(); } }
 const fxTween = (sec, fn) => tween(sec * FXT, fn);
 const wait = sec => tween(sec, () => {});
 const ease = k => k * k * (3 - 2 * k);
@@ -2403,7 +2464,10 @@ const ICON = {
   warlock: '<path d="M13 3a9 9 0 1 0 8.5 12A7.3 7.3 0 1 1 13 3z" fill="currentColor"/><circle cx="17" cy="8" r="2.2" fill="currentColor"/>'
 };
 const svg = cls => `<svg viewBox="0 0 24 24">${ICON[cls] || ICON.warrior}</svg>`;
-const G = { phase: 'loading', seed: 0, map: null, roster: [], picked: [], S: null, views: [], busy: false, mode: null, hover: null, logLines: [], result: null };
+const G = { phase: 'loading', seed: 0, map: null, roster: [], picked: [], S: null, views: [], busy: false, mode: null, hover: null, logLines: [], result: null, place: null, net: null };
+/* The AI plays the other side only against the computer; in a net match the other page sends its inputs. */
+const vsAI = () => !G.net;
+const AUTO = () => AUTOPLAY && !G.net;
 const view = id => G.views[id];
 const unitWorld = u => tileWorld(u.x, u.y, G.map);
 function showScreen(name) {
@@ -2411,20 +2475,37 @@ function showScreen(name) {
   $('title').classList.toggle('hidden', name !== 'title');
   $('pick').classList.toggle('hidden', name !== 'pick');
   $('hud').classList.toggle('hidden', name !== 'battle');
+  $('placeBar').classList.toggle('hidden', name !== 'place');
   $('end').classList.toggle('hidden', name !== 'over');
-  $('bars').style.display = name === 'battle' ? '' : 'none';
-  if (name === 'title' || name === 'pick') Sound.music('calm'); else if (name === 'battle') Sound.music('battle');
+  $('bars').style.display = name === 'battle' || name === 'place' ? '' : 'none';
+  if (name === 'title' || name === 'pick' || name === 'place') Sound.music('calm'); else if (name === 'battle') Sound.music('battle');
 }
 function clearUnits() { for (const v of G.views) { if (v) { scene.remove(v.g); disposeTree(v.g); v.bar.remove(); } } G.views = []; }
-function newGame() {
-  G.seed = params.get('seed') && G.firstGame ? (+params.get('seed') >>> 0) : (Math.random() * 2 ** 31) >>> 0;
+function newGame(seed) {
+  G.seed = seed != null ? seed : params.get('seed') && G.firstGame ? (+params.get('seed') >>> 0) : (Math.random() * 2 ** 31) >>> 0;
   G.firstGame = false;
   const d = TL.newGameData(G.seed);
-  G.rng = d.r; G.map = d.map; G.S = null; G.result = null; G.logLines = []; G.lastAiPick = null;
+  G.rng = d.r; G.map = d.map; G.S = null; G.result = null; G.logLines = []; G.lastAiPick = null; G.place = null; G.pendingReady = null; G.mode = null;
   G.draft = TL.newDraft(G.rng); G.draftBusy = false;
   clearUnits(); clearHL(); buildTerrain(G.map); activeRing.visible = false;
   renderDraft(); showScreen('pick');
-  if (AUTOPLAY) autoDraft();
+  if (AUTO()) autoDraft();
+}
+/* Every input, local or from the other page, goes through applyInput. A local input is sent first, then applied. */
+async function submit(inp) {
+  if (G.net) { netSend(Object.assign({ t: 'in', seq: G.net.seq++ }, inp)); G.net.localBusy++; }
+  const ok = await applyInput(inp, false);
+  if (G.net) { G.net.localBusy--; if (!ok) netFail('Out of sync', 'This page refused its own move.'); else netPump(); }
+  return ok;
+}
+async function applyInput(inp, other) {
+  if (inp.k === 'pick') return applyPick(inp.i, other);
+  if (!(G.phase === 'battle' && G.S && !G.S.result && active().team === (other ? 1 - PLAYER : PLAYER))) return false;
+  if (inp.k === 'move') return applyMove(inp.x, inp.y, other);
+  if (inp.k === 'act') return applyAct(inp.sk, inp.x, inp.y, other);
+  if (inp.k === 'undo') return applyUndo(other);
+  if (inp.k === 'end') return applyEnd();
+  return false;
 }
 /* ---------- Draft screen: 4 live 3D heroes, both parties so far ---------- */
 const showScene = new THREE.Scene();
@@ -2438,7 +2519,7 @@ function renderDraft() {
   for (const m of showModels) { showScene.remove(m.g); disposeTree(m.g); } showModels = [];
   D.offer.forEach((c, i) => {
     const C = TL.CLASSES[c.cls];
-    const el = document.createElement('div'); el.className = 'card' + (D.turn === 1 || G.draftBusy ? ' busy' : ''); el.dataset.index = i;
+    const el = document.createElement('div'); el.className = 'card' + (D.turn !== PLAYER || G.draftBusy ? ' busy' : ''); el.dataset.index = i;
     el.innerHTML = `<canvas class="stage"></canvas><div class="chead"><div class="cicon" style="background:${C.color}">${svg(c.cls)}</div><div><div class="cname">${c.name}</div><div class="cclass">${C.label}</div></div></div>
       <div class="cstats"><span>HP <b>${c.hp}</b></span><span>MP <b>${c.mp}</b></span><span>ATK <b>${c.atk}</b></span><span>DEF <b>${c.def}</b></span><span>MAG <b>${c.mag}</b></span><span>RES <b>${c.res}</b></span><span>SPD <b>${c.spd}</b></span><span>MOV <b>${c.move}</b></span></div>
       <div class="cpower" title="HP/5 + MP/5 + ATK + DEF + MAG + RES + 2xSPD + 4xMOVE + MP regen">Power ${c.power} &middot; MP regen ${c.regen}/turn</div>
@@ -2448,31 +2529,40 @@ function renderDraft() {
     const m = makeUnitModel(Object.assign({}, c, { team: D.turn === 1 ? 1 : 0, id: -1 })); m.g.visible = false; showScene.add(m.g); m.stage = el.querySelector('.stage'); showModels.push(m);
   });
   for (const t of [0, 1]) $('slots' + t).innerHTML = [0, 1, 2, 3, 4].map(i => { const c = D.teams[t][i]; return c ? `<div class="slot"><div class="cicon" style="background:${TL.CLASSES[c.cls].color}">${svg(c.cls)}</div>${c.name}</div>` : '<div class="slot empty"><div class="cicon"></div>&nbsp;</div>'; }).join('');
-  const mine = D.turn === 0;
-  $('draftTitle').textContent = D.done ? 'Parties are ready' : mine ? `Your pick (${D.teams[0].length + 1} of 5)` : 'The enemy is choosing...';
-  $('draftSub').textContent = D.done ? 'Start the battle when you are ready.' : mine ? 'Pick 1 of these 4 heroes. After each pick, 4 new heroes appear.' : 'The enemy looks for balance and counters to your party.';
+  const mine = D.turn === PLAYER, them = G.net ? 'Your friend' : 'The enemy';
+  for (const t of [0, 1]) $('th' + t).textContent = t === PLAYER ? 'Your party' : G.net ? "Your friend's party" : 'Enemy party';
+  $('draftTitle').textContent = D.done ? 'Parties are ready' : mine ? `Your pick (${D.teams[PLAYER].length + 1} of 5)` : `${them} is choosing...`;
+  $('draftSub').textContent = D.done ? 'To the battlefield: place your heroes.' : mine ? 'Pick 1 of these 4 heroes. After each pick, 4 new heroes appear.' : G.net ? 'Every pick shows on both screens.' : 'The enemy looks for balance and counters to your party.';
   $('pickCount').textContent = D.done ? '10 of 10 picked' : `Pick ${D.pickNo + 1} of 10`;
-  $('startBattleBtn').disabled = !D.done;
 }
-async function playerDraftPick(i) {
-  const D = G.draft; if (D.done || D.turn !== 0 || G.draftBusy) return;
-  G.draftBusy = true; Sound.sfx('pick');
-  document.querySelector(`.card[data-index="${i}"]`).classList.add('me-pick');
-  await wait(0.45); TL.draftTake(D, i, G.rng); G.draftBusy = false; renderDraft();
-  if (!D.done) aiDraftTurn();
+function playerDraftPick(i) {
+  const D = G.draft; if (!D || D.done || D.turn !== PLAYER || G.draftBusy || (G.net && !G.net.synced)) return;
+  submit({ k: 'pick', i });
+}
+/* other: the pick is the other side's (the AI's or the friend's). */
+async function applyPick(i, other) {
+  const D = G.draft;
+  if (!D || D.done || G.phase !== 'pick' || D.turn !== (other ? 1 - PLAYER : PLAYER) || !Number.isInteger(i) || i < 0 || i >= D.offer.length) return false;
+  G.draftBusy = true;
+  const c = D.offer[i], el = document.querySelector(`.card[data-index="${i}"]`);
+  if (other) {
+    G.lastAiPick = { name: c.name, cls: c.cls };
+    if (el) el.classList.add('ai-pick');
+    $('draftTitle').textContent = `${G.net ? 'Your friend picks' : 'The enemy picks'} ${c.name} the ${TL.CLASSES[c.cls].label}`; Sound.sfx('unpick');
+    await wait(1.1);
+  } else { Sound.sfx('pick'); if (el) el.classList.add('me-pick'); await wait(0.45); }
+  TL.draftTake(D, i, G.rng); netStep(); G.draftBusy = false; renderDraft();
+  if (D.done) startPlacement();
+  else if (vsAI() && D.turn !== PLAYER) aiDraftTurn();
+  else if (AUTO()) autoDraft();
+  return true;
 }
 async function aiDraftTurn() {
   const D = G.draft; G.draftBusy = true;
   await wait(0.7);
-  const i = TL.aiDraftChoice(D, 1);
-  G.lastAiPick = { name: D.offer[i].name, cls: D.offer[i].cls };
-  const el = document.querySelector(`.card[data-index="${i}"]`); if (el) el.classList.add('ai-pick');
-  $('draftTitle').textContent = `The enemy picks ${D.offer[i].name} the ${TL.CLASSES[D.offer[i].cls].label}`; Sound.sfx('unpick');
-  await wait(1.1); TL.draftTake(D, i, G.rng); G.draftBusy = false; renderDraft();
-  if (AUTOPLAY && !D.done) autoDraft();
-  if (AUTOPLAY && D.done) setTimeout(startBattle, 300);
+  await applyPick(TL.aiDraftChoice(D, 1 - PLAYER), true);
 }
-function autoDraft() { const D = G.draft; if (D.turn === 0 && !D.done) { setTimeout(() => playerDraftPick(TL.aiDraftChoice(D, 0)), 200); } }
+function autoDraft() { const D = G.draft; if (D.turn === PLAYER && !D.done) { setTimeout(() => playerDraftPick(TL.aiDraftChoice(D, PLAYER)), 200); } }
 /* Each hero is drawn in a corner of the main canvas, then copied into its card's own canvas, so the page overlay does not dim it. */
 const SHOW_W = 220, SHOW_H = 210;
 function renderShowcase(t) {
@@ -2490,11 +2580,70 @@ function renderShowcase(t) {
   }
   renderer.setScissorTest(false); renderer.setClearColor('#000000', 0); renderer.setViewport(0, 0, innerWidth, innerHeight);
 }
-function startBattle() {
-  if (!G.draft || !G.draft.done || G.phase !== 'pick') return;
+/* ---------- Placement: each side moves its 5 heroes inside its start box, then clicks Ready. Ready is final. ---------- */
+function resetCamera() { camGoal.set(0, 1, 0); controls.target.set(0, 1, 0); camera.position.set(0, 13, PLAYER ? -17 : 17); }
+async function startPlacement() {
+  await wait(0.8);
+  if (G.phase !== 'pick') return;
   for (const m of showModels) { showScene.remove(m.g); disposeTree(m.g); } showModels = [];
   G.S = TL.createBattle(G.map, G.draft.teams[0], G.draft.teams[1], G.rng);
-  spawnViews(); showScreen('battle'); logMsg('The battle begins!', null); syncBars(); beginTurn();
+  G.place = { box: TL.startBox(G.map, PLAYER), sel: null, ready: [false, false], spots: [null, null], started: false };
+  spawnViews();
+  /* In a net match the friend's heroes stay hidden until both sides are ready. */
+  if (G.net) for (const u of G.S.units) if (u.team !== PLAYER) { view(u.id).g.visible = false; view(u.id).bar.style.display = 'none'; }
+  resetCamera(); showScreen('place'); renderPlace();
+  if (G.pendingReady) { const sp = G.pendingReady; G.pendingReady = null; if (!remoteReady(sp)) netFail('Out of sync', 'Your friend sent bad start spots.'); }
+  if (AUTO()) setTimeout(placeReady, 300);
+}
+function renderPlace() {
+  const P = G.place; clearHL();
+  if (!P.ready[PLAYER]) {
+    const occ = TL.occGrid(G.S);
+    setHL(P.box.filter(([x, y]) => !occ[key(x, y)]).map(([x, y]) => ({ x, y })), 'move');
+    if (P.sel != null) { const u = G.S.units[P.sel]; setHL([{ x: u.x, y: u.y }], 'ally'); }
+  }
+  $('placeMsg').textContent = P.ready[PLAYER] ? (G.net ? 'Waiting for your friend...' : 'Ready!') : P.sel != null ? `Pick a free blue tile for ${G.S.units[P.sel].name}, or click another hero to swap.` : 'Place your heroes: click one, then a free blue tile. Click two heroes to swap them.';
+  $('readyBtn').disabled = P.ready[PLAYER];
+}
+function onPlaceClick(t) {
+  const P = G.place; if (!P || P.ready[PLAYER] || !t) return;
+  const who = TL.occGrid(G.S)[key(t.x, t.y)], mine = who && who.team === PLAYER ? who : null;
+  if (mine) {
+    if (P.sel == null) P.sel = mine.id;
+    else if (P.sel === mine.id) P.sel = null;
+    else { const a = G.S.units[P.sel], ax = a.x, ay = a.y; a.x = mine.x; a.y = mine.y; mine.x = ax; mine.y = ay; P.sel = null; }
+  } else if (P.sel != null && !who && P.box.some(([x, y]) => x === t.x && y === t.y)) { const a = G.S.units[P.sel]; a.x = t.x; a.y = t.y; P.sel = null; }
+  else return;
+  Sound.sfx('click');
+  for (const u of G.S.units) if (u.team === PLAYER) view(u.id).g.position.copy(unitWorld(u));
+  renderPlace();
+  if (G.hover) onHoverTile(G.hover);
+}
+function placeReady() {
+  const P = G.place; if (!P || P.ready[PLAYER] || G.phase !== 'place') return;
+  P.ready[PLAYER] = true; P.sel = null;
+  P.spots[PLAYER] = G.S.units.filter(u => u.team === PLAYER).map(u => [u.x, u.y]);
+  if (G.net) netSend({ t: 'ready', spots: P.spots[PLAYER] });
+  else { P.ready[1 - PLAYER] = true; P.spots[1 - PLAYER] = G.S.units.filter(u => u.team !== PLAYER).map(u => [u.x, u.y]); }
+  renderPlace();
+  if (!maybeStartBattle()) netFail('Out of sync', 'The start spots were refused.');
+}
+/* The friend's spots, sent once with their Ready. */
+function remoteReady(spots) {
+  const P = G.place;
+  if (!P) { if (G.pendingReady || G.phase !== 'pick' || !G.draft || !G.draft.done) return false; G.pendingReady = spots; return true; }
+  if (P.ready[1 - PLAYER]) return false;
+  P.ready[1 - PLAYER] = true; P.spots[1 - PLAYER] = spots;
+  return maybeStartBattle();
+}
+function maybeStartBattle() {
+  const P = G.place; if (!P.ready[0] || !P.ready[1] || P.started) return true;
+  P.started = true;
+  for (const t of [0, 1]) if (!TL.placeTeam(G.S, t, P.spots[t])) return false;
+  netStep();
+  for (const u of G.S.units) { const v = view(u.id); v.g.visible = true; v.g.position.copy(unitWorld(u)); }
+  clearHL(); showScreen('battle'); logMsg('The battle begins!', null); syncBars(); beginTurn();
+  return true;
 }
 function spawnViews() {
   clearUnits();
@@ -2543,9 +2692,8 @@ const isPlayerTurn = () => G.phase === 'battle' && G.S && !G.S.result && active(
 function beginTurn() {
   const u = active();
   renderOrder(); syncBars();
-  camGoal.copy(unitWorld(u));
-  $('banner').innerHTML = u.team === PLAYER ? `Your turn: <b>${u.name}</b> the ${TL.CLASSES[u.cls].label}` : `Enemy turn: ${u.name} the ${TL.CLASSES[u.cls].label}`;
-  $('banner').style.borderColor = u.team === PLAYER ? 'rgba(111,160,255,.8)' : 'rgba(255,110,90,.8)';
+  $('banner').innerHTML = u.team === PLAYER ? `Your turn: <b>${u.name}</b> the ${TL.CLASSES[u.cls].label}` : `${G.net ? "Your friend's turn" : 'Enemy turn'}: ${u.name} the ${TL.CLASSES[u.cls].label}`;
+  $('banner').style.borderColor = u.team === 0 ? 'rgba(111,160,255,.8)' : 'rgba(255,110,90,.8)';
   $('unitPanel').innerHTML = unitCard(u);
   view(u.id).startRot = view(u.id).g.rotation.y;
   /* Poison ticks at the start of the poisoned unit's own turn (logic puts them in S.turn.ticks; they never kill). */
@@ -2554,8 +2702,8 @@ function beginTurn() {
     floatText(v, '-' + tk.amount, 'poison'); statusFx(view(v.id), 'poison'); Sound.sfx('poison');
     logMsg(`${v.name} takes ${tk.amount} poison damage`, 1 - v.team);
   }
-  if (u.team === PLAYER && !AUTOPLAY) { G.mode = 'move'; refreshPlayerUI(); Sound.sfx('turn'); }
-  else { G.mode = null; clearHL(); renderActions(); runAITurn(); }
+  if (u.team === PLAYER && !AUTO()) { G.mode = 'move'; refreshPlayerUI(); Sound.sfx('turn'); }
+  else { G.mode = null; clearHL(); renderActions(); if (vsAI()) runAITurn(); }
 }
 function renderActions() {
   $('skillDesc').classList.add('hidden');
@@ -2601,7 +2749,9 @@ function onHoverTile(t) {
   if (!t) { cursor.visible = false; $('hoverPanel').classList.add('hidden'); return; }
   const p = tileWorld(t.x, t.y, G.map); cursor.position.set(p.x, p.y + 0.04, p.z); cursor.visible = true;
   if (!G.S) return;
-  const occ = TL.occGrid(G.S), who = occ[key(t.x, t.y)];
+  const occ = TL.occGrid(G.S);
+  let who = occ[key(t.x, t.y)];
+  if (who && !view(who.id).g.visible) who = null;
   let extra = '';
   if (isPlayerTurn() && G.mode && G.mode !== 'move') {
     const u = active(), sk = TL.skillById(u, G.mode), ok = (TL.legalActions(G.S).targets[G.mode] || []).some(q => q.x === t.x && q.y === t.y);
@@ -2622,41 +2772,71 @@ async function onClickTile(t) {
   if (!isPlayerTurn() || G.busy || !t) return;
   const L = TL.legalActions(G.S), hit = arr => (arr || []).some(q => q.x === t.x && q.y === t.y);
   if (G.mode === 'move' && hit(L.moves)) {
-    G.busy = true; clearHL(); renderActions();
-    const u = active(), path = TL.moveUnit(G.S, t.x, t.y);
-    await animMove(u, path);
-    G.busy = false; G.mode = G.S.turn.acted ? null : 'attack';
+    if (!(await submit({ k: 'move', x: t.x, y: t.y }))) return;
+    G.mode = G.S.turn.acted ? null : 'attack';
     if (G.mode && !(TL.legalActions(G.S).targets.attack || []).length) G.mode = null;
     afterPlayerStep();
   } else if (G.mode && G.mode !== 'move' && hit(L.targets[G.mode])) {
-    G.busy = true; clearHL(); renderActions();
-    const res = TL.applyAction(G.S, G.mode, t.x, t.y);
-    await animAct(active(), res, t);
-    G.busy = false; G.mode = G.S.turn.moved ? null : 'move';
+    if (!(await submit({ k: 'act', sk: G.mode, x: t.x, y: t.y }))) return;
+    G.mode = G.S.turn.moved ? null : 'move';
     afterPlayerStep();
   } else if (G.mode !== 'move' && !G.S.turn.moved && hit(L.moves)) { G.mode = 'move'; refreshPlayerUI(); }
 }
-function undoPlayerMove() {
+async function undoPlayerMove() {
   if (!isPlayerTurn() || G.busy || !TL.canUndoMove(G.S)) return;
-  const u = active(), v = view(u.id);
-  TL.undoMove(G.S);
-  v.g.position.copy(unitWorld(u)); v.g.rotation.y = v.startRot; camGoal.copy(unitWorld(u));
-  Sound.sfx('unpick');
-  G.mode = 'move'; refreshPlayerUI(); renderOrder();
+  const u = active();
+  if (!(await submit({ k: 'undo' }))) return;
+  G.mode = 'move'; refreshPlayerUI();
   $('banner').innerHTML = `Your turn: <b>${u.name}</b> the ${TL.CLASSES[u.cls].label}`;
   if (G.hover) onHoverTile(G.hover);
 }
 function afterPlayerStep() {
-  if (G.S.result) return showEnd();
+  if (G.S.result) return;
   if (G.S.turn.moved && G.S.turn.acted) { finishTurn(); return; }
   refreshPlayerUI();
 }
-async function finishTurn() {
+/* Ending a turn is always one input. Only the page that owns the unit ends it; the other page applies it. */
+function finishTurn() { return submit({ k: 'end' }); }
+/* The other side's turn as this page sees it: same pictures, buttons off. */
+function spectate() { if (G.S.result) return; renderActions(); $('unitPanel').innerHTML = unitCard(active()); }
+async function applyMove(x, y, other) {
+  const u = active(), path = TL.moveUnit(G.S, x, y);
+  if (!path) return false;
+  netStep();
+  G.busy = true; clearHL(); renderActions();
+  await animMove(u, path);
+  G.busy = false;
+  if (other) spectate();
+  return true;
+}
+async function applyAct(skId, x, y, other) {
+  const u = active(), sk = TL.skillById(u, skId);
+  if (!sk) return false;
+  G.busy = true; clearHL(); renderActions();
+  if (other) { setHL(sk.aoe ? areaTiles(sk, x, y) : [{ x, y }], 'area'); $('banner').innerHTML = `${u.name} uses <b>${sk.name}</b>`; await wait(0.45); clearHL(); }
+  const res = TL.applyAction(G.S, skId, x, y);
+  if (!res) { G.busy = false; return false; }
+  netStep();
+  await animAct(u, res, { x, y });
+  G.busy = false;
+  if (G.S.result) showEnd(); else if (other) spectate();
+  return true;
+}
+function applyUndo(other) {
+  if (!TL.canUndoMove(G.S)) return false;
+  const u = active(), v = view(u.id);
+  TL.undoMove(G.S); netStep();
+  v.g.position.copy(unitWorld(u)); v.g.rotation.y = v.startRot;
+  Sound.sfx('unpick'); renderOrder();
+  if (other) spectate();
+  return true;
+}
+async function applyEnd() {
   G.busy = true; clearHL(); renderActions();
   await wait(0.15);
-  TL.endTurn(G.S); G.busy = false;
-  if (G.S.result) return showEnd();
-  beginTurn();
+  TL.endTurn(G.S); netStep(); G.busy = false;
+  if (G.S.result) showEnd(); else beginTurn();
+  return true;
 }
 async function runAITurn() {
   G.busy = true;
@@ -2691,6 +2871,7 @@ function showEnd() {
   $('endText').textContent = (won ? 'Every enemy has fallen. ' : 'Your whole party has fallen. ') + `${left} of 5 ${won ? 'heroes' : 'enemies'} still standing after ${G.S.turnCount} turns.`;
   setTimeout(() => showScreen('over'), 900 / SPEED);
   G.phase = 'over';
+  if (G.net) netMatchOver();
 }
 
 /* ---------- Animations ---------- */
@@ -2705,7 +2886,7 @@ async function animMove(u, path) {
     Sound.sfx('step');
     smokeFx.emit(b.clone().add(new THREE.Vector3(0, 0.05, 0)), 3, { color: '#e8dcc0', speed: 0.6, up: 0.4, life: 0.5, size: 0.18, gravity: 0 });
   }
-  v.walk = 0; v.g.position.copy(unitWorld(u)); camGoal.copy(unitWorld(u));
+  v.walk = 0; v.g.position.copy(unitWorld(u));
 }
 async function lunge(v, toP, dist = 0.35, sec = 0.16) {
   const from = v.g.position.clone(), dir = toP.clone().sub(from).setY(0).normalize();
@@ -2757,7 +2938,7 @@ const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 function pickTile(ev) {
   mouse.set(ev.clientX / innerWidth * 2 - 1, -(ev.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(mouse, camera);
-  const objs = tileMeshes.concat(G.views.filter(v => v && !v.dead).map(v => v.g));
+  const objs = tileMeshes.concat(G.views.filter(v => v && !v.dead && v.g.visible).map(v => v.g));
   const tiles = [];
   for (const h of ray.intersectObjects(objs, true)) {
     let o = h.object;
@@ -2768,19 +2949,22 @@ function pickTile(ev) {
     if (t) tiles.push(t);
   }
   /* A unit or tree in front can cover the tile the player aims at: prefer a highlighted tile along the ray. */
+  /* While placing, the free tiles are lit, so the nearest hit wins: a click on a hero picks that hero. */
+  if (G.phase === 'place') return tiles[0] || null;
   return tiles.find(t => overlays[key(t.x, t.y)] && overlays[key(t.x, t.y)].userData.legal) || tiles[0] || null;
 }
 let downAt = null;
 renderer.domElement.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY, e.button]; });
 renderer.domElement.addEventListener('pointerup', e => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+  if (G.phase === 'place') { if (downAt[2] !== 2) onPlaceClick(pickTile(e)); return; }
   if (G.phase !== 'battle') return;
   if (downAt[2] === 2) { cancelMode(); return; }
   onClickTile(pickTile(e));
 });
 renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 renderer.domElement.addEventListener('pointermove', e => {
-  if (G.phase !== 'battle') return;
+  if (G.phase !== 'battle' && G.phase !== 'place') return;
   const t = pickTile(e);
   if ((t && G.hover && t.x === G.hover.x && t.y === G.hover.y) || (!t && !G.hover)) return;
   onHoverTile(t);
@@ -2798,8 +2982,8 @@ addEventListener('keydown', e => {
   else if (e.key === 'z' || e.key === 'Z') undoPlayerMove();
 });
 $('playBtn').onclick = () => { Sound.init(); Sound.sfx('click'); newGame(); };
-$('startBattleBtn').onclick = () => { Sound.sfx('click'); startBattle(); };
-$('againBtn').onclick = () => { Sound.init(); Sound.sfx('click'); newGame(); };
+$('readyBtn').onclick = () => { Sound.sfx('click'); placeReady(); };
+$('againBtn').onclick = () => { Sound.init(); Sound.sfx('click'); if (G.net) netAgain(); else newGame(); };
 function toggleMute() { Sound.init(); Sound.setMuted(!Sound.muted);  $('muteBtn').innerHTML = Sound.muted ? '&#9834; Muted' : '&#9834; Sound on'; $('muteBtn').classList.toggle('off', Sound.muted); }
 $('muteBtn').onclick = toggleMute;
 for (const id of ['camL', 'camR', 'camIn', 'camOut']) $(id).addEventListener('click', () => Sound.sfx('click'));
@@ -2858,10 +3042,13 @@ function frame() {
 /* Screen positions from tileToScreen are only stable once the camera has finished gliding to the active unit. */
 const cameraMoving = () => camGoal.distanceTo(controls.target) > 1e-6;
 function snapshot() {
-  const S = G.S, out = { phase: G.phase, seed: G.seed, busy: G.busy || cameraMoving(), playerTeam: PLAYER, result: G.result };
+  const S = G.S, out = { phase: G.phase, seed: G.seed, busy: G.busy || cameraMoving(), playerTeam: PLAYER, result: G.result, net: netStatus() };
   if (G.draft) { const D = G.draft, brief = c => ({ name: c.name, cls: c.cls, power: c.power, hp: c.hp, mp: c.mp, atk: c.atk, def: c.def, mag: c.mag, res: c.res, spd: c.spd, move: c.move });
-    out.draft = { pickNo: D.pickNo, turn: D.done ? null : D.turn === 0 ? 'player' : 'ai', waiting: !!G.draftBusy, done: D.done, offer: D.offer.map((c, i) => Object.assign({ index: i }, brief(c))), teams: { player: D.teams[0].map(brief), ai: D.teams[1].map(brief) }, lastAiPick: G.lastAiPick }; }
-  if (!S) return out;
+    out.draft = { pickNo: D.pickNo, turn: D.done ? null : D.turn === PLAYER ? 'player' : 'ai', waiting: !!G.draftBusy || !!(G.net && !G.net.synced), done: D.done, offer: D.offer.map((c, i) => Object.assign({ index: i }, brief(c))), teams: { player: D.teams[PLAYER].map(brief), ai: D.teams[1 - PLAYER].map(brief) }, lastAiPick: G.lastAiPick }; }
+  /* place.units lists only the units this page shows: in a net match the friend's stay hidden until both sides are ready. */
+  if (G.place && S) { const P = G.place; out.place = { box: P.box.map(([x, y]) => ({ x, y })), selected: P.sel, ready: { player: P.ready[PLAYER], other: P.ready[1 - PLAYER] }, started: P.started,
+    units: S.units.filter(u => view(u.id) && view(u.id).g.visible).map(u => ({ id: u.id, team: u.team, cls: u.cls, x: u.x, y: u.y })) }; }
+  if (!S || G.phase === 'place') return out;
   const u = TL.activeUnit(S), L = TL.legalActions(S);
   Object.assign(out, {
     turnCount: S.turnCount, activeUnitId: S.result ? null : u.id, activeTeam: S.result ? null : u.team, isPlayerTurn: isPlayerTurn(),
@@ -2881,7 +3068,7 @@ window.__game = {
   /* clickable is false when a button bar covers that point or it is off screen. */
   tileToScreen(x, y) { const s = toScreen(tileWorld(x, y, G.map)); const e = document.elementFromPoint(s.x, s.y); return { x: s.x, y: s.y, clickable: e === renderer.domElement }; },
   unitToScreen(id) { const v = view(id); if (!v) return null; const s = toScreen(v.g.position.clone().add(up(0.5))); return { x: s.x, y: s.y }; },
-  ui: { play: '#playBtn', draftCard: '.card[data-index="N"]', startBattle: '#startBattleBtn', skill: '.skillBtn[data-skill="ID"]', move: '#moveBtn', undoMove: '#undoBtn', endTurn: '#endTurnBtn', playAgain: '#againBtn', mute: '#muteBtn' },
+  ui: { play: '#playBtn', host: '#hostBtn', join: '#joinBtn', copyLink: '#copyBtn', netBack: '#netBackBtn', draftCard: '.card[data-index="N"]', ready: '#readyBtn', skill: '.skillBtn[data-skill="ID"]', move: '#moveBtn', undoMove: '#undoBtn', endTurn: '#endTurnBtn', playAgain: '#againBtn', mute: '#muteBtn' },
   get audio() { return Sound.status(); },
   get voice() { return Sound.voiceStatus(); },
   get fxMode() { return FXMODE; },
@@ -2892,9 +3079,246 @@ window.__game = {
   /* Frame times in ms over the last 240 frames. */
   frameStats() { const f = frameTimes.slice().sort((a, b) => a - b); return f.length ? { frames: f.length, avgMs: f.reduce((a, b) => a + b, 0) / f.length, p95Ms: f[Math.floor(f.length * 0.95)], maxMs: f[f.length - 1] } : null; },
   logic: TL,
-  simulate: opts => TL.playMatch(opts)
+  simulate: opts => TL.playMatch(opts),
+  /* The hash both pages of a net match compare after every input. */
+  hash: () => stateHash(),
+  buildId: BUILD_ID
 };
 
+
+/* ---------- Two-player match over PeerJS. Lockstep: both pages build the draft and map from one seed and apply the same inputs. ---------- */
+/* Every message from the other page is untrusted: it is parsed as JSON, checked field by field, and changes the game only through TacticsLogic. */
+const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/+esm';
+const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
+const NET_TEST = params.get('net') === 'test';
+const PING_MS = 2000, SILENCE_MS = 10000, CONNECT_MS = 15000, MSG_MAX_CHARS = 2048, START_DELAY_MS = 1000;
+const HASH_RE = /^[0-9a-f]{8}$/, SKILL_RE = /^[a-z_]{1,32}$/;
+const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+const isTile = (x, y) => isInt(x, 0, N - 1) && isInt(y, 0, N - 1);
+const joinRoom = () => { const m = /^#join=([A-Za-z0-9-]{1,64})$/.exec(location.hash); return m ? m[1] : null; };
+/* The Host link is built from this page's own address, so it works on any host and path. */
+const joinLink = id => location.href.split('#')[0] + '#join=' + id;
+function clearJoin() { if (!location.hash) return; try { history.replaceState(null, '', location.href.split('#')[0]); } catch (e) { location.hash = ''; } }
+
+function fnv(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16).padStart(8, '0'); }
+function stateHash() {
+  const S = G.S, D = G.draft;
+  if (S) return fnv(JSON.stringify([S.units.map(u => [u.id, u.x, u.y, u.hp, u.mp, u.ct, u.alive, u.ultUsed, u.buffs.map(b => [b.id, b.turns, !!b.debuff]), u.poison && [u.poison.dmg, u.poison.turns]]),
+    S.turn && [S.turn.unitId, S.turn.moved, S.turn.acted], S.turnCount, S.result && [S.result.winner, S.result.reason]]));
+  return fnv(JSON.stringify(D ? [D.pickNo, D.turn, D.done, D.teams.map(t => t.map(c => c.name)), D.offer.map(c => c.name)] : null));
+}
+/* The map and the first draft offer, compared before any pick, so a browser that rounds the map maths differently stops at once. */
+function startHash() {
+  const M = G.map;
+  return fnv(JSON.stringify([M.h, M.type, M.block, M.spawns, M.decoSeed, G.draft.offer.map(c => [c.name, c.cls, c.hp, c.mp, c.atk, c.def, c.mag, c.res, c.spd, c.move, c.regen, c.look])]));
+}
+
+function newNet(role) {
+  return { role, conn: null, peer: null, state: 'starting', open: false, failed: null, room: null, seed: null, helloSeen: false,
+    seq: 0, step: 0, lastMatched: 0, mine: new Map(), theirs: new Map(), queue: [], pumping: false, localBusy: 0,
+    synced: false, myStart: null, theirStart: null, again: [false, false], lastSeen: Date.now(), timers: [] };
+}
+const netTimer = id => { G.net.timers.push(id); return id; };
+function netStatus() { const n = G.net; return n ? { role: n.role, state: n.state, failed: n.failed, room: n.room, seq: n.seq, step: n.step, lastMatched: n.lastMatched, synced: n.synced, queue: n.queue.length } : null; }
+function showNet(title, text, opts = {}) {
+  $('netScreen').classList.remove('hidden'); $('netTitle').textContent = title; $('netText').textContent = text || '';
+  $('netLinkRow').classList.toggle('hidden', !opts.link); if (opts.link) $('netLink').value = opts.link;
+  $('netBackBtn').classList.toggle('hidden', !opts.back);
+}
+const hideNet = () => $('netScreen').classList.add('hidden');
+async function loadPeer() {
+  try { const m = await import(PEERJS_URL); return m.Peer || m.default; }
+  catch (e) { netFail('Could not load two-player mode', 'The PeerJS library did not load. Play vs Computer still works.'); return null; }
+}
+async function netHost() {
+  if (G.net) return;
+  G.net = newNet('host'); PLAYER = 0;
+  showNet('Connecting...', 'Opening a room on the match server.', { back: true });
+  const n = G.net, Peer = await loadPeer(); if (!Peer || n.failed) return;
+  const peer = new Peer({ config: { iceServers: ICE_SERVERS } }); n.peer = peer;
+  peer.on('open', id => {
+    if (n.failed || n.conn) return;
+    n.room = id; n.state = 'waiting';
+    showNet('Waiting for your friend', 'Send this link to your friend. The match starts when they open it and click Join match.', { link: joinLink(id), back: true });
+  });
+  peer.on('connection', c => netAccept(c));
+  peer.on('error', () => { if (!n.open) netFail('Could not reach the match server', 'The free PeerJS server did not answer. Try again later.'); });
+}
+async function netJoin(room) {
+  if (G.net) return;
+  G.net = newNet('guest'); PLAYER = 1;
+  const n = G.net; n.room = room;
+  showNet('Joining...', 'Looking for your friend.', { back: true });
+  netTimer(setTimeout(() => { if (!n.open) netFail('Could not reach your friend', 'No connection after 15 seconds. Your friend may have closed the page, or a network blocks direct connections.'); }, CONNECT_MS));
+  const Peer = await loadPeer(); if (!Peer || n.failed) return;
+  const peer = new Peer({ config: { iceServers: ICE_SERVERS } }); n.peer = peer;
+  peer.on('open', () => { if (!n.failed) netWire(peer.connect(room, { serialization: 'raw', reliable: true })); });
+  peer.on('error', e => { if (!n.open) netFail('Could not reach your friend', e && e.type === 'peer-unavailable' ? 'This match link is old, or the host closed the page. Ask for a new link.' : 'The match server could not connect you.'); });
+}
+/* Only the first connection plays. Later ones are told the match is full. */
+function netAccept(c) {
+  const n = G.net;
+  if (!n || n.failed || n.conn || c.serialization !== 'raw') {
+    c.on('open', () => { try { c.send(JSON.stringify({ t: 'full' })); } catch (e) { /* closing anyway */ } setTimeout(() => c.close(), 1000); });
+    return;
+  }
+  netWire(c);
+}
+function netWire(c) {
+  const n = G.net; n.conn = c;
+  c.on('open', () => netOpen(n));
+  c.on('data', d => netData(n, d));
+  c.on('close', () => netFail('Your friend left', 'The connection closed. Reloading a page ends the match.'));
+  c.on('error', () => netFail('Your friend left', 'The connection broke.'));
+}
+function netOpen(n) {
+  if (n.failed || n.open) return;
+  n.open = true; n.state = 'connected'; n.lastSeen = Date.now();
+  for (const t of n.timers) clearTimeout(t); n.timers = [];
+  showNet('Connected', n.role === 'host' ? 'Your friend joined.' : 'You joined the match.');
+  $('netChip').classList.remove('hidden');
+  if (n.role === 'host') n.seed = params.get('seed') ? (+params.get('seed') >>> 0) : crypto.getRandomValues(new Uint32Array(1))[0];
+  netSend({ t: 'hello', build: BUILD_ID, seed: n.role === 'host' ? n.seed : undefined });
+  netTimer(setInterval(() => {
+    if (n.failed) return;
+    netSend({ t: 'ping' });
+    if (Date.now() - n.lastSeen > SILENCE_MS) netFail('Your friend left', 'Nothing came from your friend for 10 seconds.');
+  }, PING_MS));
+}
+function netSend(m) {
+  const n = G.net; if (!n || !n.conn || n.failed) return;
+  try { n.conn.send(JSON.stringify(m)); } catch (e) { netFail('Your friend left', 'The connection broke.'); }
+}
+function netData(n, d) {
+  if (n !== G.net || n.failed) return;
+  let m = null;
+  if (typeof d === 'string' && d.length <= MSG_MAX_CHARS) { try { m = JSON.parse(d); } catch (e) { m = null; } }
+  const bad = why => netFail('Out of sync', why);
+  if (!m || typeof m !== 'object' || Array.isArray(m) || typeof m.t !== 'string') return bad('A message from the other page could not be read.');
+  n.lastSeen = Date.now();
+  switch (m.t) {
+    case 'ping': return;
+    case 'full': return n.role === 'guest' && !n.helloSeen ? netFail('Match is full', 'Two players are already in this match.') : bad('A wrong message came.');
+    case 'hello':
+      if (n.helloSeen) return bad('A second hello came.');
+      n.helloSeen = true;
+      if (m.build !== BUILD_ID) return netFail('Reload the page', 'The two pages run different versions of the game. Both players reload the page, then the host makes a new link.');
+      if (n.role === 'guest') { if (!isInt(m.seed, 0, 0xffffffff)) return bad('The match seed was not valid.'); n.seed = m.seed; }
+      netTimer(setTimeout(() => netStartMatch(n.seed), START_DELAY_MS));
+      return;
+    case 'sync':
+      if (typeof m.h !== 'string' || !HASH_RE.test(m.h) || n.theirStart) return bad('A wrong start check came.');
+      n.theirStart = m.h; return netCheckStart();
+    case 'in': return netIn(n, m);
+    case 'ready':
+      if (!Array.isArray(m.spots) || m.spots.length !== 5 || !m.spots.every(p => Array.isArray(p) && p.length === 2 && isTile(p[0], p[1]))) return bad('Your friend sent bad start spots.');
+      n.queue.push({ k: 'ready', spots: m.spots.map(p => [p[0], p[1]]) }); return netPump();
+    case 'hash':
+      if (!isInt(m.seq, 1, 1e7) || typeof m.h !== 'string' || !HASH_RE.test(m.h) || m.seq <= n.lastMatched || n.theirs.has(m.seq) || n.theirs.size > 64) return bad('A wrong game check came.');
+      n.theirs.set(m.seq, m.h); return netCompare(n, m.seq);
+    case 'again': n.again[1 - PLAYER] = true; return netMaybeAgain();
+    case 'seed':
+      if (n.role !== 'guest' || G.phase !== 'over' || !n.again[0] || !n.again[1] || !isInt(m.seed, 0, 0xffffffff)) return bad('A wrong new match came.');
+      return netStartMatch(m.seed);
+    default: return bad('An unknown message came.');
+  }
+}
+/* One input from the other page. Its turn and its legality are checked when it is applied, in order. */
+function netIn(n, m) {
+  const bad = why => netFail('Out of sync', why);
+  if (!n.synced) return bad('A move came before the match started.');
+  if (m.seq !== n.seq) return bad('A move came out of order or twice.');
+  let inp;
+  if (m.k === 'pick' && isInt(m.i, 0, 3)) inp = { k: 'pick', i: m.i };
+  else if (m.k === 'move' && isTile(m.x, m.y)) inp = { k: 'move', x: m.x, y: m.y };
+  else if (m.k === 'act' && typeof m.sk === 'string' && SKILL_RE.test(m.sk) && isTile(m.x, m.y)) inp = { k: 'act', sk: m.sk, x: m.x, y: m.y };
+  else if (m.k === 'undo' || m.k === 'end') inp = { k: m.k };
+  else return bad('A move could not be read.');
+  n.seq++; n.queue.push(inp); netPump();
+}
+/* Remote inputs apply one at a time, each after the same animation the sender saw, and never while a local input still runs. */
+async function netPump() {
+  const n = G.net; if (!n || n.pumping) return;
+  n.pumping = true;
+  while (G.net === n && !n.failed && n.synced && n.queue.length && n.localBusy === 0) {
+    const inp = n.queue.shift();
+    const ok = inp.k === 'ready' ? remoteReady(inp.spots) : await applyInput(inp, true);
+    if (!ok) { netFail('Out of sync', 'A move from your friend does not fit this game.'); break; }
+  }
+  n.pumping = false;
+}
+function netStep() {
+  const n = G.net; if (!n || n.failed) return;
+  const s = ++n.step, h = stateHash();
+  n.mine.set(s, h); netSend({ t: 'hash', seq: s, h }); netCompare(n, s);
+}
+function netCompare(n, s) {
+  if (!n.mine.has(s) || !n.theirs.has(s)) return;
+  const same = n.mine.get(s) === n.theirs.get(s);
+  n.mine.delete(s); n.theirs.delete(s);
+  if (!same) return netFail('Out of sync', 'The two pages no longer show the same game.');
+  n.lastMatched = Math.max(n.lastMatched, s);
+}
+function netCheckStart() {
+  const n = G.net; if (!n.myStart || !n.theirStart || n.synced) return;
+  if (n.myStart !== n.theirStart) return netFail('Out of sync', 'The two pages built different maps or heroes from the same seed.');
+  n.synced = true; renderDraft(); netPump();
+}
+function netStartMatch(seed) {
+  const n = G.net; if (!n || n.failed) return;
+  Object.assign(n, { state: 'playing', synced: false, myStart: null, again: [false, false] });
+  hideNet(); $('againBtn').disabled = false;
+  newGame(seed); resetCamera();
+  n.myStart = startHash(); netSend({ t: 'sync', h: n.myStart }); netCheckStart();
+}
+function netMatchOver() { const n = G.net; n.synced = false; n.theirStart = null; clearJoin(); }
+/* Play Again: when both have clicked, the host sends a new seed. */
+function netAgain() {
+  const n = G.net; if (!n || n.failed || n.again[PLAYER]) return;
+  n.again[PLAYER] = true; netSend({ t: 'again' });
+  $('againBtn').disabled = true; $('endText').textContent = 'Waiting for your friend to click Play Again...';
+  netMaybeAgain();
+}
+function netMaybeAgain() {
+  const n = G.net;
+  if (n.role !== 'host' || !n.again[0] || !n.again[1] || G.phase !== 'over') return;
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+  netSend({ t: 'seed', seed }); netStartMatch(seed);
+}
+function netFail(title, text) {
+  const n = G.net; if (!n || n.failed) return;
+  n.failed = title; n.state = 'failed'; n.queue = [];
+  for (const t of n.timers) clearTimeout(t); n.timers = [];
+  try { if (n.conn) n.conn.close(); } catch (e) { /* already closed */ }
+  try { if (n.peer) n.peer.destroy(); } catch (e) { /* already gone */ }
+  clearJoin(); instantFx = false;
+  $('netChip').classList.add('hidden');
+  showNet(title, text, { back: true });
+}
+function setupTitle() { const room = joinRoom(); $('joinBtn').classList.toggle('hidden', !room); $('hostBtn').classList.toggle('hidden', !!room); }
+setupTitle();
+addEventListener('hashchange', () => { if (!G.net) setupTitle(); });
+$('hostBtn').onclick = () => { Sound.init(); Sound.sfx('click'); netHost(); };
+$('joinBtn').onclick = () => { Sound.init(); Sound.sfx('click'); const r = joinRoom(); if (r) netJoin(r); };
+/* Back to the title reloads the page without #join, which also drops any connection. */
+$('netBackBtn').onclick = () => { netFail('Leaving', ''); location.replace(location.href.split('#')[0]); };
+$('copyBtn').onclick = () => {
+  const v = $('netLink').value, done = () => { $('copyBtn').textContent = 'Copied'; setTimeout(() => { $('copyBtn').textContent = 'Copy'; }, 1500); };
+  const fallback = () => { $('netLink').select(); document.execCommand('copy'); done(); };
+  if (navigator.clipboard) navigator.clipboard.writeText(v).then(done, fallback); else fallback();
+};
+document.addEventListener('visibilitychange', () => { instantFx = !!(G.net && !G.net.failed && document.hidden); if (instantFx) finishTweens(); });
+/* ?net=test: a loopback transport for tests. The test passes messages between two pages through window.__netOut and window.__netIn. */
+if (NET_TEST) window.__game.netLoop = role => {
+  if (G.net) return false;
+  G.net = newNet(role === 'guest' ? 'guest' : 'host'); PLAYER = G.net.role === 'host' ? 0 : 1;
+  const on = {}, c = { serialization: 'raw', on: (ev, f) => { on[ev] = f; }, send: s => window.__netOut(s), close: () => {} };
+  window.__netIn = s => on.data && on.data(s);
+  window.__netClose = () => on.close && on.close();
+  netWire(c); on.open(); return true;
+};
+/* ?net=test: the smart AI's plan for the active unit, so a test can play it by clicks. Reads state only. */
+if (NET_TEST) window.__game.plan = () => (G.S && !G.S.result ? TL.decide(G.S, TL.activeUnit(G.S), 'smart').steps : []);
 
 /* ---------- Showcase pages for screenshots: ?view=lineup shows every class side by side; ?demo=<skill id> plays one skill. ---------- */
 function showLineup() {
