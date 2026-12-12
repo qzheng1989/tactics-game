@@ -13,6 +13,8 @@
 <style>
 :root { --ink: #f4ecd8; --dim: #b9b29c; --panel: rgba(18, 26, 30, 0.78); --edge: rgba(244, 236, 216, 0.35); --sheikah: #6fe3ff; --blue: #3f7fe0; --red: #e0503f; --gold: #e8c26a; }
 * { box-sizing: border-box; }
+/* No double-tap or pinch zoom of the page and no bounce; the board canvas takes every gesture itself (OrbitControls sets touch-action none). */
+html, body { overscroll-behavior: none; touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #9fd0ea; font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; color: var(--ink); user-select: none; }
 #c3d { position: fixed; inset: 0; }
 #c3d canvas { display: block; }
@@ -103,6 +105,9 @@ button { font-family: inherit; cursor: pointer; }
 .card.ai-pick { border: 2px solid #ff6a5a; box-shadow: 0 0 22px rgba(255,90,70,.7); }
 .card.me-pick { border: 2px solid var(--sheikah); box-shadow: 0 0 22px rgba(111,227,255,.7); }
 .card.busy { cursor: default; opacity: .85; }
+.card.taken { cursor: default; opacity: .5; filter: grayscale(.6); } .card.taken:hover { transform: none; border-color: var(--edge); }
+.card.taken.t0 { border: 2px solid rgba(90,150,255,.8); } .card.taken.t1 { border: 2px solid rgba(255,100,80,.8); }
+.takenTag { position: absolute; top: 40%; left: 0; right: 0; text-align: center; font-size: 18px; color: #fff; text-shadow: 0 2px 6px #000; pointer-events: none; }
 #bars { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
 .ub { position: absolute; width: 56px; transform: translate(-50%, -100%); }
 .ub .nm { font-size: 10px; text-align: center; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; white-space: nowrap; }
@@ -149,7 +154,60 @@ button { font-family: inherit; cursor: pointer; }
   #placeBar { left: 8px; right: 8px; transform: none; bottom: 8px; gap: 8px; justify-content: center; }
   #placeMsg { font-size: 13px; padding: 7px 10px; flex: 1 1 auto; }
   #readyBtn { min-height: 46px; min-width: 96px; padding: 8px 14px; font-size: 18px; flex: 0 0 auto; }
-  #netChip { right: auto; left: 8px; top: auto; bottom: 64px; }
+  #netChip { display: none; }
+  .btn { min-height: 44px; }
+  #muteBtn { top: 6px; right: 6px; min-height: 44px; padding: 0 10px; font-size: 13px; }
+  /* Draft */
+  #pick { padding-top: 6px; }
+  #pick h2 { font-size: 20px; letter-spacing: 1px; } #pick .sub { font-size: 12px; margin-bottom: 6px; text-align: center; padding: 0 8px; }
+  #teamsRow { gap: 6px; margin: 2px 0 6px; }
+  .teamCol { min-width: 0; padding: 4px 6px; } .teamCol .th { font-size: 11px; margin-bottom: 2px; }
+  .slots { gap: 3px; min-height: 40px; } .slot { width: 42px; font-size: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .slot .cicon, .chead .cicon { width: 28px; height: 28px; } .cicon svg { width: 16px; height: 16px; }
+  #cards { gap: 6px; padding: 0 6px; }
+  .card { padding: 5px; } .card:hover { transform: none; }
+  .stage { height: 78px; object-fit: contain; margin-bottom: 3px; }
+  .cname { font-size: 14px; } .cclass { font-size: 11px; }
+  .cstats { font-size: 10px; margin: 3px 0; gap: 0 4px; } .cpower { font-size: 10px; } .cskills { font-size: 10px; line-height: 1.25; }
+  #pickBar { margin: 6px 0 8px; font-size: 14px; }
+  /* Battle */
+  #log { display: none; }
+  #order { top: 6px; padding: 3px 5px; gap: 3px; } #order .lbl { display: none; }
+  .oi { width: 24px; height: 24px; } .oi svg { width: 13px; height: 13px; } .oi.cur { width: 30px; height: 30px; }
+  #banner { top: 46px; font-size: 13px; padding: 4px 10px; white-space: normal; max-width: calc(100% - 12px); width: max-content; text-align: center; }
+  #unitPanel, #hoverPanel { padding: 6px 8px; }
+  .uname { font-size: 14px; } .uclass { font-size: 11px; } .barlbl { font-size: 10px; } .bar { height: 7px; margin: 2px 0 1px; }
+  .ustats { font-size: 10px; margin-top: 3px; } .forecast { font-size: 11px; margin-top: 4px; }
+  #actions { left: 6px; right: 6px; bottom: 6px; padding: 4px; gap: 4px; }
+  .act { min-width: 0; max-width: none; min-height: 48px; padding: 3px 5px; font-size: 11px; } .act .an { font-size: 12px; } .act .ac { font-size: 10px; } .act .ad { display: none; }
+  .act.endt { min-width: 0; font-size: 13px; }
+  #cam { top: auto; right: 6px; padding: 4px; gap: 4px; } #cam button { width: 44px; height: 44px; }
+  #skillDesc { top: auto; left: 6px; transform: none; font-size: 12px; padding: 4px 8px; text-align: left; }
+  /* End */
+  #end h1 { font-size: 48px; letter-spacing: 4px; } #end p { font-size: 15px; margin: 6px 16px 18px; text-align: center; }
+}
+/* Phone held upright: two columns of cards, the parties stacked, the HUD panels side by side under the banner, two rows of buttons. */
+@media (max-width: 600px) {
+  #cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #teamsRow { flex-direction: column; align-items: center; }
+  .oi:nth-of-type(n+9) { display: none; }
+  #order { left: 6px; transform: none; }
+  #unitPanel { left: 6px; top: 86px; bottom: auto; width: calc(50% - 9px); }
+  #hoverPanel { right: 6px; top: 86px; width: calc(50% - 9px); }
+  .act, .act.endt { flex: 1 1 22%; }
+  #cam { bottom: 122px; }
+  #skillDesc { bottom: 122px; right: 210px; max-width: none; }
+}
+@media (max-width: 600px) and (max-height: 700px) { .stage { height: 62px; } .cpower { display: none; } #pick .sub { display: none; } }
+/* Phone on its side: four cards in a row, one row of buttons. */
+@media (max-height: 500px) and (min-width: 601px) {
+  #cards { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 900px; }
+  .stage { height: 58px; } .cpower { display: none; } #pick .sub { display: none; } #pick h2 { font-size: 18px; }
+  #unitPanel { left: 6px; top: 80px; bottom: auto; width: 220px; }
+  #hoverPanel { right: 6px; top: 80px; width: 220px; }
+  .act, .act.endt { flex: 1 1 0; min-height: 46px; }
+  #cam { bottom: 64px; }
+  #skillDesc { bottom: 64px; left: 50%; transform: translateX(-50%); max-width: 46vw; }
 }
 #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; z-index: 30; background: #9fd0ea; color: #fff; text-shadow: 0 2px 4px #000; }
 </style>
@@ -315,18 +373,29 @@ function genRoster(r) {
   return classes.map((c, i) => makeChar(r, c, names[i], i));
 }
 
-/* ---------- Draft: sides take turns, the player first. Each pick is from 4 fresh characters of 4 different classes. ---------- */
+/* ---------- Draft: 5 rounds. Each round offers 4 characters of 4 different classes. The round's first picker takes 1,
+   the other side takes 1 of the 3 left, and the last 2 are dropped. First pick swaps every round; the seeded stream picks round 1's.
+   D.offer holds the characters still free this round; D.shown holds all 4 with the team that took each (null when free). ---------- */
 function draftOffer(D, r) {
   const taken = new Set(D.teams[0].concat(D.teams[1]).map(c => c.name));
   const names = shuffle(r, NAMES.filter(n => !taken.has(n)));
   D.offer = shuffle(r, CLASS_LIST.slice()).slice(0, 4).map((c, i) => makeChar(r, c, names[i], D.nextId++));
+  D.shown = D.offer.map(c => ({ c, team: null }));
 }
-function newDraft(r) { const D = { teams: [[], []], turn: 0, pickNo: 0, offer: [], nextId: 0, done: false, history: [] }; draftOffer(D, r); return D; }
+function newDraft(r) {
+  const first = r() < 0.5 ? 0 : 1;
+  const D = { teams: [[], []], turn: first, first, round: 0, pickNo: 0, offer: [], shown: [], nextId: 0, done: false, history: [] };
+  draftOffer(D, r); return D;
+}
 function draftTake(D, index, r) {
-  if (D.done || index < 0 || index >= D.offer.length) return null;
-  const c = D.offer[index]; D.teams[D.turn].push(c); D.history.push({ team: D.turn, name: c.name, cls: c.cls });
+  if (D.done || !Number.isInteger(index) || index < 0 || index >= D.offer.length) return null;
+  const c = D.offer[index]; D.teams[D.turn].push(c); D.history.push({ team: D.turn, name: c.name, cls: c.cls, round: D.round });
+  D.shown.find(s => s.c === c).team = D.turn;
+  D.offer = D.offer.filter(o => o !== c);
   D.pickNo++; D.done = D.teams[0].length === 5 && D.teams[1].length === 5;
-  D.turn = 1 - D.turn; if (!D.done) draftOffer(D, r); else D.offer = [];
+  /* After the round's second pick the side that just picked opens the next round. */
+  if (D.offer.length === 2) { D.round++; if (!D.done) draftOffer(D, r); else D.offer = []; }
+  else D.turn = 1 - D.turn;
   return c;
 }
 /* Picks for balance first (a healer, a front liner, a ranged hitter, no doubles), then counters the other side. */
@@ -1067,7 +1136,7 @@ const Sound = (() => {
 window.Sound = Sound;
 </script>
 <script type="module">
-const BUILD_ID = "d0897fd87562";
+const BUILD_ID = "d0c9eca5992f";
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -1089,10 +1158,14 @@ const AUTOPLAY = params.get('autoplay') === '1';
 const STEP = 0.45;
 const topY = (h, type) => (type === 'water' ? 0.12 : 0.5 + h * STEP);
 const $ = id => document.getElementById(id);
+/* Drawing quality, read by every file: 'low' on small touch screens (a coarse pointer and a short screen side under 768 px), else 'high'.
+   ?quality=high or ?quality=low overrides it. */
+const QUALITY = ['high', 'low'].includes(params.get('quality')) ? params.get('quality')
+  : (window.matchMedia && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 768 ? 'low' : 'high');
 
 /* ---------- Renderer, scene, camera ---------- */
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.setPixelRatio(Math.min(QUALITY === 'low' ? 1.5 : 2, window.devicePixelRatio || 1));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1110,7 +1183,7 @@ const camGoal = new THREE.Vector3(0, 1, 0);
 let shake = 0;
 
 /* Post effects: bloom on bright magic, then a light color grade and vignette. */
-const POST = (params.get('fx') || 'full') !== 'off' && params.get('post') !== '0';
+const POST = (params.get('fx') || 'full') !== 'off' && params.get('post') !== '0' && QUALITY === 'high';
 /* The composer draws into its own buffer, which needs its own multisampling or edges and grass shimmer.
    Software renderers (no graphics card) skip it: it costs them about 4 times the frame time. */
 const GPU_NAME = (() => { try { const gl = renderer.getContext(), d = gl.getExtension('WEBGL_debug_renderer_info'); return d ? String(gl.getParameter(d.UNMASKED_RENDERER_WEBGL)) : ''; } catch (e) { return ''; } })();
@@ -1130,7 +1203,7 @@ const sunDir = new THREE.Vector3(-0.55, 0.75, 0.38).normalize();
 const sun = new THREE.DirectionalLight('#fff0d2', 2.4);
 sun.position.copy(sunDir).multiplyScalar(30);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(QUALITY === 'low' ? 1024 : 2048, QUALITY === 'low' ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 80 });
 sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.045;
 scene.add(sun);
@@ -2489,7 +2562,7 @@ function newGame(seed) {
   G.draft = TL.newDraft(G.rng); G.draftBusy = false;
   clearUnits(); clearHL(); buildTerrain(G.map); activeRing.visible = false;
   renderDraft(); showScreen('pick');
-  if (AUTO()) autoDraft();
+  if (vsAI() && G.draft.turn !== PLAYER) aiDraftTurn(); else if (AUTO()) autoDraft();
 }
 /* Every input, local or from the other page, goes through applyInput. A local input is sent first, then applied. */
 async function submit(inp) {
@@ -2517,23 +2590,29 @@ let showModels = [];
 function renderDraft() {
   const D = G.draft, box = $('cards'); box.innerHTML = '';
   for (const m of showModels) { showScene.remove(m.g); disposeTree(m.g); } showModels = [];
-  D.offer.forEach((c, i) => {
-    const C = TL.CLASSES[c.cls];
-    const el = document.createElement('div'); el.className = 'card' + (D.turn !== PLAYER || G.draftBusy ? ' busy' : ''); el.dataset.index = i;
+  /* All 4 of the round stay in place. A taken one is marked; data-index is a free one's place in D.offer. */
+  const who = t => (t === PLAYER ? 'you' : G.net ? 'your friend' : 'the enemy');
+  D.shown.forEach(({ c, team }) => {
+    const C = TL.CLASSES[c.cls], i = D.offer.indexOf(c);
+    const el = document.createElement('div'); el.className = 'card' + (team != null ? ' taken t' + team : D.turn !== PLAYER || G.draftBusy ? ' busy' : '');
+    if (i >= 0) el.dataset.index = i;
     el.innerHTML = `<canvas class="stage"></canvas><div class="chead"><div class="cicon" style="background:${C.color}">${svg(c.cls)}</div><div><div class="cname">${c.name}</div><div class="cclass">${C.label}</div></div></div>
       <div class="cstats"><span>HP <b>${c.hp}</b></span><span>MP <b>${c.mp}</b></span><span>ATK <b>${c.atk}</b></span><span>DEF <b>${c.def}</b></span><span>MAG <b>${c.mag}</b></span><span>RES <b>${c.res}</b></span><span>SPD <b>${c.spd}</b></span><span>MOV <b>${c.move}</b></span></div>
       <div class="cpower" title="HP/5 + MP/5 + ATK + DEF + MAG + RES + 2xSPD + 4xMOVE + MP regen">Power ${c.power} &middot; MP regen ${c.regen}/turn</div>
-      <div class="cskills">${C.skills.map(sk => sk.ult ? `<span class="u" title="${sk.desc}">&#9733; ${sk.name}</span>` : `<span title="${sk.desc}">${sk.name}</span>`).join(' &middot; ')}</div>`;
-    el.onclick = () => playerDraftPick(i);
+      <div class="cskills">${C.skills.map(sk => sk.ult ? `<span class="u" title="${sk.desc}">&#9733; ${sk.name}</span>` : `<span title="${sk.desc}">${sk.name}</span>`).join(' &middot; ')}</div>`
+      + (team != null ? `<div class="takenTag">Taken by ${who(team)}</div>` : '');
+    if (i >= 0) el.onclick = () => playerDraftPick(i);
     box.appendChild(el);
-    const m = makeUnitModel(Object.assign({}, c, { team: D.turn === 1 ? 1 : 0, id: -1 })); m.g.visible = false; showScene.add(m.g); m.stage = el.querySelector('.stage'); showModels.push(m);
+    const m = makeUnitModel(Object.assign({}, c, { team: team != null ? team : D.turn, id: -1 })); m.g.visible = false; showScene.add(m.g); m.stage = el.querySelector('.stage'); showModels.push(m);
   });
   for (const t of [0, 1]) $('slots' + t).innerHTML = [0, 1, 2, 3, 4].map(i => { const c = D.teams[t][i]; return c ? `<div class="slot"><div class="cicon" style="background:${TL.CLASSES[c.cls].color}">${svg(c.cls)}</div>${c.name}</div>` : '<div class="slot empty"><div class="cicon"></div>&nbsp;</div>'; }).join('');
   const mine = D.turn === PLAYER, them = G.net ? 'Your friend' : 'The enemy';
   for (const t of [0, 1]) $('th' + t).textContent = t === PLAYER ? 'Your party' : G.net ? "Your friend's party" : 'Enemy party';
+  const opener = D.offer.length === 4 ? D.turn : 1 - D.turn;
   $('draftTitle').textContent = D.done ? 'Parties are ready' : mine ? `Your pick (${D.teams[PLAYER].length + 1} of 5)` : `${them} is choosing...`;
-  $('draftSub').textContent = D.done ? 'To the battlefield: place your heroes.' : mine ? 'Pick 1 of these 4 heroes. After each pick, 4 new heroes appear.' : G.net ? 'Every pick shows on both screens.' : 'The enemy looks for balance and counters to your party.';
-  $('pickCount').textContent = D.done ? '10 of 10 picked' : `Pick ${D.pickNo + 1} of 10`;
+  $('draftSub').textContent = D.done ? 'To the battlefield: place your heroes.' : `Round ${D.round + 1} of 5: ${opener === PLAYER ? 'you pick' : them.toLowerCase() + ' picks'} first. `
+    + (D.offer.length === 4 ? 'The other side then takes 1 of the 3 left.' : 'The last 2 are dropped.');
+  $('pickCount').textContent = D.done ? '10 of 10 picked' : `Round ${D.round + 1} of 5 \u00b7 pick ${D.pickNo + 1} of 10`;
 }
 function playerDraftPick(i) {
   const D = G.draft; if (!D || D.done || D.turn !== PLAYER || G.draftBusy || (G.net && !G.net.synced)) return;
@@ -2953,17 +3032,48 @@ function pickTile(ev) {
   if (G.phase === 'place') return tiles[0] || null;
   return tiles.find(t => overlays[key(t.x, t.y)] && overlays[key(t.x, t.y)].userData.legal) || tiles[0] || null;
 }
-let downAt = null;
-renderer.domElement.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY, e.button]; });
-renderer.domElement.addEventListener('pointerup', e => {
-  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
-  if (G.phase === 'place') { if (downAt[2] !== 2) onPlaceClick(pickTile(e)); return; }
-  if (G.phase !== 'battle') return;
-  if (downAt[2] === 2) { cancelMode(); return; }
-  onClickTile(pickTile(e));
+/* A press that moves further than this is a camera drag, not a click or tap. A finger wobbles more than a mouse. */
+const DRAG_PX = { mouse: 6, pen: 10, touch: 12 };
+const LONG_PRESS_MS = 500;
+/* Pointers down on the board. A gesture that ever had two (a pinch) is never a tap. */
+const pointers = new Set();
+let downAt = null, multiTouch = false;
+/* On touch the camera starts turning only past DRAG_PX, so a tap never nudges the board under the finger. */
+const freeCamera = () => { controls.rotateSpeed = 1; };
+renderer.domElement.addEventListener('pointerdown', e => {
+  /* A primary pointer means no other contact is down: start clean, even if a pointerup was lost. */
+  if (e.isPrimary) { pointers.clear(); multiTouch = false; }
+  pointers.add(e.pointerId);
+  if (e.pointerType === 'touch') controls.rotateSpeed = 0;
+  if (pointers.size > 1) multiTouch = true; else downAt = [e.clientX, e.clientY, e.button, e.timeStamp];
 });
+renderer.domElement.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); if (!pointers.size) { multiTouch = false; downAt = null; freeCamera(); } });
+renderer.domElement.addEventListener('pointerup', e => {
+  pointers.delete(e.pointerId);
+  const d = downAt, multi = multiTouch;
+  if (!pointers.size) { downAt = null; multiTouch = false; freeCamera(); }
+  if (!d || multi || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > (DRAG_PX[e.pointerType] || 6)) return;
+  const touch = e.pointerType === 'touch';
+  if (G.phase === 'place') { if (d[2] !== 2) { const t = pickTile(e); if (touch) onHoverTile(t); onPlaceClick(t); } return; }
+  if (G.phase !== 'battle') return;
+  if (d[2] === 2) { cancelMode(); return; }
+  /* Event times, not handler times: a slow frame between touch down and up is not a long press. */
+  if (touch) onTapTile(pickTile({ clientX: d[0], clientY: d[1] }), e.timeStamp - d[3] > LONG_PRESS_MS); else onClickTile(pickTile(e));
+});
+/* Touch has no hover. A tap shows what hover shows; a long press only shows it.
+   A skill target needs two taps on the same tile: the first shows the preview, the second uses the skill. */
+function onTapTile(t, long) {
+  const armed = G.tapArm; G.tapArm = null;
+  onHoverTile(t);
+  if (long || !t) return;
+  const aiming = isPlayerTurn() && !G.busy && G.mode && G.mode !== 'move' && (TL.legalActions(G.S).targets[G.mode] || []).some(q => q.x === t.x && q.y === t.y);
+  const same = armed && armed.x === t.x && armed.y === t.y && armed.mode === G.mode && armed.turn === G.S.turnCount;
+  if (aiming && !same) { G.tapArm = { x: t.x, y: t.y, mode: G.mode, turn: G.S.turnCount }; return; }
+  onClickTile(t);
+}
 renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 renderer.domElement.addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch') { if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > DRAG_PX.touch) freeCamera(); return; }
   if (G.phase !== 'battle' && G.phase !== 'place') return;
   const t = pickTile(e);
   if ((t && G.hover && t.x === G.hover.x && t.y === G.hover.y) || (!t && !G.hover)) return;
@@ -2984,10 +3094,15 @@ addEventListener('keydown', e => {
 $('playBtn').onclick = () => { Sound.init(); Sound.sfx('click'); newGame(); };
 $('readyBtn').onclick = () => { Sound.sfx('click'); placeReady(); };
 $('againBtn').onclick = () => { Sound.init(); Sound.sfx('click'); if (G.net) netAgain(); else newGame(); };
+/* Mobile browsers start sound only inside a touch: every touch end resumes it. */
+addEventListener('touchend', () => Sound.init(), { passive: true });
 function toggleMute() { Sound.init(); Sound.setMuted(!Sound.muted);  $('muteBtn').innerHTML = Sound.muted ? '&#9834; Muted' : '&#9834; Sound on'; $('muteBtn').classList.toggle('off', Sound.muted); }
 $('muteBtn').onclick = toggleMute;
 for (const id of ['camL', 'camR', 'camIn', 'camOut']) $(id).addEventListener('click', () => Sound.sfx('click'));
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); });
+/* Phones can send resize before the new size is known (turning, the address bar), so the frame loop also checks the size. */
+let viewW = innerWidth, viewH = innerHeight;
+function fitView() { viewW = innerWidth; viewH = innerHeight; camera.aspect = viewW / viewH; camera.updateProjectionMatrix(); renderer.setSize(viewW, viewH); composer.setSize(viewW, viewH); }
+addEventListener('resize', fitView);
 
 /* ---------- Main loop ---------- */
 const clock = new THREE.Clock();
@@ -2995,6 +3110,7 @@ let elapsed = 0, pollenT = 0;
 const frameTimes = [];
 function frame() {
   requestAnimationFrame(frame);
+  if (innerWidth !== viewW || innerHeight !== viewH) fitView();
   const raw = clock.getDelta(); frameTimes.push(raw * 1000); if (frameTimes.length > 240) frameTimes.shift();
   if (timeScale !== 1 && performance.now() > slowUntil) timeScale = 1;
   const dt = Math.min(0.05, raw) * timeScale; elapsed += dt;
@@ -3044,7 +3160,7 @@ const cameraMoving = () => camGoal.distanceTo(controls.target) > 1e-6;
 function snapshot() {
   const S = G.S, out = { phase: G.phase, seed: G.seed, busy: G.busy || cameraMoving(), playerTeam: PLAYER, result: G.result, net: netStatus() };
   if (G.draft) { const D = G.draft, brief = c => ({ name: c.name, cls: c.cls, power: c.power, hp: c.hp, mp: c.mp, atk: c.atk, def: c.def, mag: c.mag, res: c.res, spd: c.spd, move: c.move });
-    out.draft = { pickNo: D.pickNo, turn: D.done ? null : D.turn === PLAYER ? 'player' : 'ai', waiting: !!G.draftBusy || !!(G.net && !G.net.synced), done: D.done, offer: D.offer.map((c, i) => Object.assign({ index: i }, brief(c))), teams: { player: D.teams[PLAYER].map(brief), ai: D.teams[1 - PLAYER].map(brief) }, lastAiPick: G.lastAiPick }; }
+    out.draft = { round: D.round, opener: D.done ? null : (D.offer.length === 4 ? D.turn : 1 - D.turn) === PLAYER ? 'player' : 'ai', shown: D.shown.map(x => ({ name: x.c.name, cls: x.c.cls, taken: x.team == null ? null : x.team === PLAYER ? 'player' : 'ai' })), pickNo: D.pickNo, turn: D.done ? null : D.turn === PLAYER ? 'player' : 'ai', waiting: !!G.draftBusy || !!(G.net && !G.net.synced), done: D.done, offer: D.offer.map((c, i) => Object.assign({ index: i }, brief(c))), teams: { player: D.teams[PLAYER].map(brief), ai: D.teams[1 - PLAYER].map(brief) }, lastAiPick: G.lastAiPick }; }
   /* place.units lists only the units this page shows: in a net match the friend's stay hidden until both sides are ready. */
   if (G.place && S) { const P = G.place; out.place = { box: P.box.map(([x, y]) => ({ x, y })), selected: P.sel, ready: { player: P.ready[PLAYER], other: P.ready[1 - PLAYER] }, started: P.started,
     units: S.units.filter(u => view(u.id) && view(u.id).g.visible).map(u => ({ id: u.id, team: u.team, cls: u.cls, x: u.x, y: u.y })) }; }
@@ -3052,7 +3168,7 @@ function snapshot() {
   const u = TL.activeUnit(S), L = TL.legalActions(S);
   Object.assign(out, {
     turnCount: S.turnCount, activeUnitId: S.result ? null : u.id, activeTeam: S.result ? null : u.team, isPlayerTurn: isPlayerTurn(),
-    moved: S.turn.moved, acted: S.turn.acted, mode: G.mode, canUndo: isPlayerTurn() && TL.canUndoMove(S),
+    moved: S.turn.moved, acted: S.turn.acted, mode: G.mode, tapArm: G.tapArm || null, canUndo: isPlayerTurn() && TL.canUndoMove(S),
     units: S.units.map(v => ({ id: v.id, name: v.name, team: v.team, cls: v.cls, x: v.x, y: v.y, height: G.map.h[key(v.x, v.y)], hp: v.hp, maxHp: v.maxHp, mp: v.mp, maxMp: v.maxMp, alive: v.alive, ultUsed: v.ultUsed })),
     skills: S.result ? [] : TL.skillsOf(u).map(sk => ({ id: sk.id, name: sk.name, mp: sk.mp, ult: !!sk.ult, affordable: TL.canAfford(u, sk) })),
     legalMoves: L.moves, legalTargets: L.targets, turnOrder: TL.turnOrder(S, 10),
@@ -3072,6 +3188,7 @@ window.__game = {
   get audio() { return Sound.status(); },
   get voice() { return Sound.voiceStatus(); },
   get fxMode() { return FXMODE; },
+  get quality() { return QUALITY; },
   /* Camera position and look-at point, to check that an idle board stops moving. */
   get camera() { const r = v => +v.toFixed(5); return { x: r(camera.position.x), y: r(camera.position.y), z: r(camera.position.z), tx: r(controls.target.x), ty: r(controls.target.y), tz: r(controls.target.z) }; },
   /* Live object counts, to check that effects and units are released. */
@@ -3179,10 +3296,13 @@ function netOpen(n) {
   $('netChip').classList.remove('hidden');
   if (n.role === 'host') n.seed = params.get('seed') ? (+params.get('seed') >>> 0) : crypto.getRandomValues(new Uint32Array(1))[0];
   netSend({ t: 'hello', build: BUILD_ID, seed: n.role === 'host' ? n.seed : undefined });
+  let lastTick = Date.now();
   netTimer(setInterval(() => {
     if (n.failed) return;
     netSend({ t: 'ping' });
-    if (Date.now() - n.lastSeen > SILENCE_MS) netFail('Your friend left', 'Nothing came from your friend for 10 seconds.');
+    /* A tick that comes late means this page itself was stalled; the friend's messages may still wait in line, so check next tick. */
+    const now = Date.now(), late = now - lastTick > PING_MS * 2; lastTick = now;
+    if (!late && now - n.lastSeen > SILENCE_MS) netFail('Your friend left', 'Nothing came from your friend for 10 seconds.');
   }, PING_MS));
 }
 function netSend(m) {
