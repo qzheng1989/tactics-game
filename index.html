@@ -1104,8 +1104,33 @@ function evalAction(S, u, sk, tx, ty, fx, fy, occ, threatHere, ctx) {
   if (score <= 0) return null;
   return { score, eh, kills, ah, healedLow, saved, healed, ctl, ultWhy, outs, forecast: fc };
 }
-/* On a possessed activation u plays for the controller: its own teammates are the enemies, and only its basic attack is usable. */
-function decideSmart(S, u) {
+/* targetTiles less the tiles where outcomes would find no unit, so evalAction would return null. Same tiles, same order.
+   It tests only tiles on or near a unit, with targetTiles' own checks, instead of scanning the whole range. */
+function aiTargets(S, u, sk, fx, fy, occ) {
+  if (sk.target === 'self' || sk.selfStatus) return targetTiles(S, u, sk, fx, fy, occ);
+  const M = S.map, fh = M.h[key(fx, fy)], [mn, mx] = sk.range, ranged = isRangedSkill(sk), lim = mx + (ranged ? 2 : 0), side = sideOf(S, u);
+  const spread = sk.target === 'area' ? (sk.aoe || 0) + (sk.shape ? 1 : 0) : 0, keys = new Set();
+  for (const v of S.units) if (v.alive) {
+    const vx = v === u ? fx : v.x, vy = v === u ? fy : v.y;
+    for (let y = Math.max(0, vy - spread); y <= Math.min(N - 1, vy + spread); y++) for (let x = Math.max(0, vx - spread); x <= Math.min(N - 1, vx + spread); x++) if (man(x, y, vx, vy) <= spread && man(x, y, fx, fy) <= lim) keys.add(key(x, y));
+  }
+  const res = [];
+  for (const k of [...keys].sort((a, b) => a - b)) {
+    const x = k % N, y = (k / N) | 0, d = man(x, y, fx, fy); if (d < mn) continue;
+    const dh = fh - M.h[k];
+    if (d > mx + (ranged ? clamp(dh, 0, 2) : 0)) continue;
+    if (!ranged && Math.abs(dh) > 2) continue;
+    const o = occAt(occ, x, y, u, fx, fy);
+    if (sk.target === 'enemy' && !(o && o !== u && o.team !== side && !targetBlock(S, u, sk, o))) continue;
+    if (sk.target === 'ally' && !(o && o.team === side)) continue;
+    res.push({ x, y });
+  }
+  return res;
+}
+/* Every move-plus-action plan for u, each scored once by the utility layer. pool keeps the plans the hard rules allow.
+   On a possessed activation u plays for the controller: its own teammates are the enemies, and only its basic attack is usable.
+   threatFree skips threatMap, so every tile counts as safe. */
+function utilityPlans(S, u, threatFree) {
   const occ = occGrid(S), side = sideOf(S, u), possessed = side !== u.team;
   const enemies = S.units.filter(v => v.alive && v.team !== side && v !== u), allies = S.units.filter(v => v.alive && v.team === side);
   const reach = S.turn.moved ? new Map([[key(u.x, u.y), { x: u.x, y: u.y, cost: 0, canEnd: true }]]) : reachable(S, u, occ);
@@ -1113,7 +1138,7 @@ function decideSmart(S, u) {
   const others = allies.filter(a => a !== u);
   const center = l => (l.length ? { x: Math.round(l.reduce((a, v) => a + v.x, 0) / l.length), y: Math.round(l.reduce((a, v) => a + v.y, 0) / l.length) } : null);
   const order = turnOrder(S, 12), again = order.indexOf(u.id, 1);
-  const ctx = { fear: S.turnCount > 250 ? 0 : S.turnCount > 150 ? 0.3 : 1, threat: threatMap(S, u, possessed ? allies : enemies, occ), field: approachField(S, u, enemies), enemies, allies, hurtAlly: hurt,
+  const ctx = { fear: S.turnCount > 250 ? 0 : S.turnCount > 150 ? 0.3 : 1, threat: threatFree ? new Float32Array(N * N) : threatMap(S, u, possessed ? allies : enemies, occ), field: approachField(S, u, enemies), enemies, allies, hurtAlly: hurt,
     allyCenter: possessed ? null : center(others), mateCenter: possessed ? center(enemies) : null, soon: new Set(again < 0 ? order : order.slice(1, again)) };
   const posFn = possessed ? possessedPos : posScore;
   const tiles = [...reach.values()].filter(e => e.canEnd);
@@ -1123,26 +1148,159 @@ function decideSmart(S, u) {
   const mv = e => (e.x === u.x && e.y === u.y) ? [] : [{ t: 'move', x: e.x, y: e.y }];
   const plans = [{ steps: mv(bestTile), score: pos.get(key(bestTile.x, bestTile.y)), ev: null, from: bestTile }];
   const acts = S.turn.acted ? [] : skillsOf(u).filter(sk => usable(S, u, sk).ok);
-  for (const e of tiles) for (const sk of acts) for (const t of targetTiles(S, u, sk, e.x, e.y, occ)) {
+  for (const e of tiles) for (const sk of acts) for (const t of aiTargets(S, u, sk, e.x, e.y, occ)) {
     const ev = evalAction(S, u, sk, t.x, t.y, e.x, e.y, occ, ctx.threat[key(e.x, e.y)], ctx); if (!ev) continue;
     plans.push({ steps: mv(e).concat([{ t: 'act', sk: sk.id, x: t.x, y: t.y }]), score: ev.score + pos.get(key(e.x, e.y)), ev, sk, from: e, target: t });
   }
-  if (!S.turn.moved && bestTile && !(bestTile.x === u.x && bestTile.y === u.y)) for (const sk of acts) for (const t of targetTiles(S, u, sk, u.x, u.y, occ)) {
+  if (!S.turn.moved && bestTile && !(bestTile.x === u.x && bestTile.y === u.y)) for (const sk of acts) for (const t of aiTargets(S, u, sk, u.x, u.y, occ)) {
     const ev = evalAction(S, u, sk, t.x, t.y, u.x, u.y, occ, ctx.threat[key(u.x, u.y)], ctx); if (!ev) continue;
     plans.push({ steps: [{ t: 'act', sk: sk.id, x: t.x, y: t.y }].concat(mv(bestTile)), score: ev.score + pos.get(key(bestTile.x, bestTile.y)), ev, sk, from: { x: u.x, y: u.y }, target: t });
   }
-  let pool = plans;
   const acting = plans.filter(p => p.ev);
-  if (acting.length) pool = acting;
+  let pool = acting.length ? acting : tiles.map(e => ({ steps: mv(e), score: pos.get(key(e.x, e.y)), ev: null, from: e }));
   const healLow = plans.filter(p => p.ev && p.ev.healedLow > 0 && p.sk.kind === 'heal');
   if (u.cls === 'healer' && healLow.length) pool = healLow;
+  return { plans, pool, healLow, side };
+}
+/* The old computer: the plan with the best utility score, with no look at the replies. */
+function decideSmart(S, u) {
+  const { plans, pool, healLow, side } = utilityPlans(S, u, false);
   let best = pool[0]; for (const p of pool) if (p.score > best.score) best = p;
+  best.info = planInfo(plans, healLow, side);
+  return best;
+}
+function planInfo(plans, healLow, side) {
   const dmgPlans = plans.filter(p => p.ev && p.ev.eh > 0);
-  best.info = {
+  return {
     killAvail: plans.some(p => p.ev && p.ev.kills > 0), dmgAvail: dmgPlans.length > 0, healLowAvail: healLow.length > 0,
     softAvail: dmgPlans.some(p => p.ev.outs.some(o => o.type === 'dmg' && o.unit.team !== side && (!isTank(o.unit) || o.unit.hp < o.unit.maxHp))),
     usefulAvail: plans.length > 1 || plans[0].steps.length > 0
   };
+}
+/* ---------- Search: the utility layer picks the candidates, a game tree checks the replies ---------- */
+/* Positions the search may build per decision, over all its passes. A pass that would need more is not started. */
+const SEARCH_POSITION_LIMIT = 80;
+/* Clock backstop: a pass still running after this stops, and the last finished pass decides. */
+const SEARCH_CLOCK_BACKSTOP_MS = 300;
+/* Activations after the computer's own: the deepest pass plays this many replies. */
+const SEARCH_REPLY_DEPTH = 3;
+/* Root plans searched, best utility first, at most one per end tile. */
+const SEARCH_ROOT_BEAM = 5;
+/* Plans tried per reply, best utility first, at most one per action. */
+const SEARCH_REPLY_BEAM = 2;
+/* Share of the root plan's utility score added to its searched value, so position sense beyond the horizon still counts. */
+const SEARCH_UTILITY_SHARE = 0.5;
+/* A living unit is worth its HP plus this share of its max HP, times its class weight. */
+const SEARCH_ALIVE_SHARE = 0.5;
+const SEARCH_WIN_VALUE = 1e6;
+/* A copy for the search. The map is shared and never written. */
+function cloneBattle(S) {
+  return { map: S.map, units: S.units.map(u => Object.assign({}, u, { buffs: u.buffs.map(b => Object.assign({}, b)), statuses: u.statuses.map(s => Object.assign({}, s)), poison: u.poison && Object.assign({}, u.poison) })),
+    turn: S.turn && Object.assign({}, S.turn), turnCount: S.turnCount, result: S.result, log: [], maxTurns: S.maxTurns, crng: S.crng };
+}
+/* applyAction's effects with a fixed outcome per target and no roll: a kill chance of COMBAT.aiSureKill or more kills,
+   otherwise the target takes its expected damage and keeps 1 HP. Wake, delay and poison apply when a hit lands at least half the time. */
+function applyExpected(C, skId, tx, ty) {
+  const u = activeUnit(C), sk = skillById(u, skId), plan = outcomes(C, u, sk, tx, ty, u.x, u.y, occGrid(C));
+  const fc = new Map(forecastOutcomes(plan).map(f => [f.unit, f])), done = new Set(), killed = [];
+  u.mp -= sk.mp; if (sk.ult) u.ultUsed = true; C.turn.acted = true;
+  let dealt = 0;
+  for (const p of plan) {
+    const v = p.unit;
+    if (p.type === 'dmg') {
+      if (!v.alive) continue;
+      const f = fc.get(v), lands = f.landChance >= 0.5;
+      if (!done.has(v)) {
+        done.add(v);
+        const d = f.killChance >= COMBAT.aiSureKill ? v.hp : Math.min(v.hp - 1, Math.round(f.expected));
+        v.hp -= d; dealt += d;
+        if (lands && hasStatus(v, 'sleep')) dropStatus(v, 'sleep');
+        if (v.hp === 0) { v.alive = false; v.poison = null; v.statuses = []; killed.push(v); continue; }
+      }
+      if (lands) { if (p.delay) v.ct -= p.delay; if (p.poison) v.poison = Object.assign({}, p.poison); }
+      continue;
+    }
+    if (p.type === 'heal') v.hp += p.drain ? Math.min(Math.floor(dealt * sk.drain), u.maxHp - u.hp) : p.amount;
+    else if (p.type === 'status' && v.alive) addStatus(v, p.status, p.status === 'possessed' ? { by: u.id, team: u.team } : null);
+    if (p.buff && v.alive) { v.buffs = v.buffs.filter(b => b.id !== sk.id); v.buffs.push(Object.assign({ id: sk.id }, p.buff)); }
+  }
+  for (const k of killed) for (const v of C.units) { const p = statusOf(v, 'possessed'); if (v.alive && p && p.by === k.id) dropStatus(v, 'possessed'); }
+  checkResult(C);
+}
+function playExpected(C, plan) {
+  for (const st of plan.steps) {
+    if (C.result) break;
+    if (st.t === 'move') moveUnit(C, st.x, st.y); else applyExpected(C, st.sk, st.x, st.y);
+  }
+  if (!C.result) endTurn(C);
+}
+/* Material for side: each living unit's HP, less poison still to come, plus SEARCH_ALIVE_SHARE of its max HP, times its class weight. */
+function searchValue(C, side) {
+  if (C.result) return C.result.winner === side ? SEARCH_WIN_VALUE : -SEARCH_WIN_VALUE;
+  let s = 0;
+  for (const v of C.units) if (v.alive) {
+    const hp = v.hp - (v.poison ? Math.min(v.poison.dmg * v.poison.turns, v.hp - 1) : 0);
+    s += (v.team === side ? 1 : -1) * CLASS_WEIGHT[v.cls] * (hp + SEARCH_ALIVE_SHARE * v.maxHp);
+  }
+  return s;
+}
+/* The best plans of the pool by utility, at most one per key, in utility order (ties keep generation order). */
+function beamOf(pool, width, keyOf) {
+  const sorted = pool.slice().sort((a, b) => b.score - a.score), seen = new Set(), out = [];
+  for (const p of sorted) { const k = keyOf(p); if (seen.has(k)) continue; seen.add(k); out.push(p); if (out.length >= width) break; }
+  return out;
+}
+const endKey = p => { const mv = p.steps.find(s => s.t === 'move'); return mv ? key(mv.x, mv.y) : -1; };
+const actKey = p => { const a = p.steps.find(s => s.t === 'act'); return a ? a.sk + ':' + key(a.x, a.y) : 'none:' + endKey(p); };
+/* The new computer. The utility layer picks SEARCH_ROOT_BEAM plans. Each is played on a copy of the match, then the next
+   activations in turn order answer with their own best utility plans: the computer's side takes the best result, the other side
+   the worst for the computer, with alpha-beta cut-offs. Passes go one reply deeper at a time; a pass that runs past
+   SEARCH_POSITION_LIMIT or SEARCH_CLOCK_BACKSTOP_MS is dropped. S never changes: hits use applyExpected on copies, never a roll. */
+function decideSearch(S, u) {
+  const root = utilityPlans(S, u, false), side = root.side, info = planInfo(root.plans, root.healLow, side);
+  const cands = beamOf(root.pool, SEARCH_ROOT_BEAM, endKey).map(plan => ({ plan, node: { plan, C: null, kids: null } }));
+  const t0 = Date.now(), stats = { positions: 0, depth: 0, stopped: null, frontier: 0 };
+  const stop = () => { if (stats.positions >= SEARCH_POSITION_LIMIT) stats.stopped = 'positions'; else if (Date.now() - t0 > SEARCH_CLOCK_BACKSTOP_MS) stats.stopped = 'clock'; return !!stats.stopped; };
+  /* Builds node.C once; later passes reuse it. Returns null when the pass must stop. */
+  const open = (node, C0) => { if (!node.C) { if (stop()) return null; node.C = cloneBattle(C0); playExpected(node.C, node.plan); stats.positions++; } return node.C; };
+  /* Value of node.C for side with `left` replies still to play. Returns null when the pass must stop. */
+  const value = (node, left, alpha, beta) => {
+    const C = node.C;
+    if (left === 0 && !C.result) stats.frontier++;
+    if (left === 0 || C.result) return searchValue(C, side);
+    if (Date.now() - t0 > SEARCH_CLOCK_BACKSTOP_MS) { stats.stopped = 'clock'; return null; }
+    if (!node.kids) {
+      const v = activeUnit(C), P = utilityPlans(C, v, true);
+      node.kids = beamOf(P.pool, SEARCH_REPLY_BEAM, actKey).map(plan => ({ plan, C: null, kids: null }));
+      node.max = controller(C) === side;
+    }
+    let best = node.max ? -Infinity : Infinity;
+    for (const kid of node.kids) {
+      const val = open(kid, C) && value(kid, left - 1, alpha, beta);
+      if (val === null) return null;
+      if (node.max) { if (val > best) best = val; if (best > alpha) alpha = best; }
+      else { if (val < best) best = val; if (best < beta) beta = best; }
+      if (alpha >= beta) break;
+    }
+    return best;
+  };
+  let pick = cands[0];
+  for (let depth = 1; depth <= SEARCH_REPLY_DEPTH && cands.length > 1; depth++) {
+    if (stats.positions + (depth === 1 ? cands.length : stats.frontier) * SEARCH_REPLY_BEAM > SEARCH_POSITION_LIMIT) { stats.stopped = 'positions'; break; }
+    let bestC = null, bestV = -Infinity;
+    stats.frontier = 0;
+    for (const c of cands) {
+      const val = open(c.node, S) && value(c.node, depth, -Infinity, Infinity);
+      if (val === null) break;
+      const total = val + SEARCH_UTILITY_SHARE * c.plan.score;
+      if (total > bestV) { bestV = total; bestC = c; }
+    }
+    if (stats.stopped) break;
+    pick = bestC; stats.depth = depth;
+  }
+  const best = pick.plan;
+  best.info = info;
+  best.search = { depth: stats.depth, positions: stats.positions, stopped: stats.stopped };
   return best;
 }
 function decideRandom(S, u, r) {
@@ -1155,7 +1313,8 @@ function decideRandom(S, u, r) {
   const o = pick(r, opts); if (o) steps.push(o);
   return { steps, score: 0, ev: null, info: null };
 }
-function decide(S, u, mode, r) { return mode === 'random' ? decideRandom(S, u, r) : decideSmart(S, u); }
+/* Modes: 'smart' is the search, 'utility' the old one-step computer, 'random' random moves. */
+function decide(S, u, mode, r) { return mode === 'random' ? decideRandom(S, u, r) : mode === 'utility' ? decideSmart(S, u) : decideSearch(S, u); }
 
 /* ---------- Headless matches for tests. Uses its own state; never touches the live game. ---------- */
 function newGameData(seed) {
@@ -1172,7 +1331,7 @@ function playMatch(opts) {
     draft = { firstPicker: D.turn, picks: [] };
     for (let guard = 0; !D.done; guard++) {
       if (guard > 20) throw new Error('draft did not finish');
-      const t = D.turn, offered = D.offer.map(c => c.cls), i = ai[t] === 'smart' ? aiDraftChoice(D, t) : Math.floor(ar() * D.offer.length);
+      const t = D.turn, offered = D.offer.map(c => c.cls), i = ai[t] !== 'random' ? aiDraftChoice(D, t) : Math.floor(ar() * D.offer.length);
       draft.picks.push({ team: t, offered, took: offered[i] });
       draftTake(D, i, r);
     }
@@ -1211,7 +1370,7 @@ function playMatch(opts) {
     if (u.cls === 'healer' && allies.every(v => v.hp >= v.maxHp)) cov.healerNoHurt++;
     const order = turnOrder(S, 10), alive = S.units.map(v => v.alive), startH = S.map.h[key(u.x, u.y)];
     const side = controller(S), plan = decide(S, u, ai[side], ar);
-    const smart = ai[side] === 'smart';
+    const smart = ai[side] !== 'random';
     if (smart && plan.ev) {
       const sid = plan.sk.id === 'attack' ? u.cls + '.attack' : plan.sk.id; b.skills[sid] = (b.skills[sid] || 0) + 1;
       const hitSleep = new Set(plan.ev.forecast.filter(f => hasStatus(f.unit, 'sleep') && f.unit.team !== side).map(f => f.unit)), killed = new Set(plan.ev.forecast.filter(f => f.killChance >= COMBAT.aiSureKill).map(f => f.unit));
@@ -1272,10 +1431,10 @@ function stateKey(S) {
 }
 
 global.TacticsLogic = { N, key, inB, man, mulberry32, shuffle, POWER, powerOf, CLASSES, CLASS_LIST, skillsOf, skillById, canAfford, genRoster, genMap, createBattle,
-  activeUnit, turnOrder, endTurn, reachable, pathTo, targetTiles, outcomes, calcDamage, moveUnit, undoMove, canUndoMove, applyAction, legalActions, executePlan, decide, decideSmart, decideRandom,
+  activeUnit, turnOrder, endTurn, reachable, pathTo, targetTiles, outcomes, calcDamage, moveUnit, undoMove, canUndoMove, applyAction, legalActions, executePlan, decide, decideSmart, decideSearch, decideRandom,
   occGrid, playMatch, scenario, newGameData, checkResult, newDraft, draftTake, aiDraftChoice, makeChar, inStartBox, startBox, placeTeam,
   usable, moveBlock, targetBlock, moveOf, controller, sideOf, areaTiles, stateKey, statusOf, hasStatus, stat, threatMap, evalAction,
-  CLASS_COMBAT, COMBAT, combatOf, hitChance, critChance, forecast, forecastOutcomes };
+  CLASS_COMBAT, COMBAT, combatOf, hitChance, critChance, forecast, forecastOutcomes, aiTargets, utilityPlans };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script id="audio">
@@ -1443,7 +1602,7 @@ const Sound = (() => {
 window.Sound = Sound;
 </script>
 <script type="module">
-const BUILD_ID = "989caf2b1727", BUILD_INFO = {"number":10,"time":"2026-12-13T00:29Z"};
+const BUILD_ID = "1fd1734a5519", BUILD_INFO = {"number":11,"time":"2026-12-13T02:49Z"};
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
